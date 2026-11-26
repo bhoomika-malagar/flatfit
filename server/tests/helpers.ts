@@ -24,6 +24,34 @@ export function refreshCookie(res: request.Response) {
   return raw?.find((c) => c.startsWith('ff_refresh='))?.split(';')[0];
 }
 
+/** A complete, valid quiz + profile payload. Override fields per test. */
+export const sampleProfile = {
+  age: 22,
+  gender: 'WOMAN',
+  occupation: 'CS student',
+  bio: 'Early riser, chai at 8.',
+  city: 'Hubli',
+  areas: ['Vidyanagar'],
+  budgetMin: 7000,
+  budgetMax: 10000,
+  moveInDate: '2027-01-01',
+  genderPreference: 'SAME',
+  food: 'EGG',
+  cooking: 'SOMETIMES',
+  sleep: 'EARLY',
+  wfh: 'RARELY',
+  smoking: 'NEVER',
+  drinking: 'NEVER',
+  dishes: 2,
+  cleaning: 'CHART',
+  guests: 1,
+  pets: 'OK',
+};
+
+export function auth(token: string) {
+  return { Authorization: `Bearer ${token}` };
+}
+
 export async function registerUser(overrides: Partial<typeof validUser> = {}) {
   const res = await request(app)
     .post('/api/auth/register')

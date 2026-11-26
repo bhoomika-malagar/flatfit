@@ -1,6 +1,6 @@
 // FlatFit database schema. Models are added stage by stage:
-//   Stage 1 → User, RefreshToken          ← you are here
-//   Stage 2 → Profile, LifestylePrefs
+//   Stage 1 → User, RefreshToken
+//   Stage 2 → Profile (basics + lifestyle answers)
 //   Stage 3 → Listing
 //   Stage 4 → Swipe, Match
 //   Stage 5 → Conversation, Message, MeetupRequest
@@ -40,6 +40,7 @@ model User {
   updatedAt    DateTime @updatedAt
 
   refreshTokens RefreshToken[]
+  profile       Profile?
 
   @@map("users")
 }
@@ -62,4 +63,103 @@ model RefreshToken {
   @@index([userId])
   @@index([familyId])
   @@map("refresh_tokens")
+}
+
+// ─────────────── Stage 2: profiles and the lifestyle quiz ───────────────
+
+enum Gender {
+  WOMAN
+  MAN
+  NON_BINARY
+}
+
+/// Who someone is willing to live with: only their own gender, or anyone.
+enum GenderPreference {
+  SAME
+  ANY
+}
+
+/// F: what can be cooked in the kitchen
+enum Food {
+  VEG
+  EGG
+  NON_VEG
+}
+
+enum Frequency {
+  OFTEN
+  SOMETIMES
+  RARELY
+}
+
+/// L: when they fall asleep on weeknights
+enum SleepTime {
+  EARLY // before 11 pm
+  LATE // 11 pm to 1 am
+  VERY_LATE // after 1 am
+  SHIFTS // depends on shift work
+}
+
+/// A: smoking in the flat
+enum Smoking {
+  NEVER
+  OUTSIDE
+  ANYWHERE
+}
+
+enum Drinking {
+  NEVER
+  SOMETIMES
+  FINE
+}
+
+/// T: how cleaning is shared
+enum CleaningStyle {
+  CHART
+  MAID
+  AD_HOC
+}
+
+/// S: pets
+enum Pets {
+  HAVE
+  OK
+  PREFER_NOT
+  ALLERGIC
+}
+
+/// One profile per user (1:1). userId is both the primary key and the foreign key.
+/// Basics + the quiz answers live in one table because matching reads them together.
+model Profile {
+  userId           String           @id
+  age              Int
+  gender           Gender
+  occupation       String
+  bio              String           @default("")
+  city             String
+  areas            String[]         @default([])
+  budgetMin        Int // rupees per month, this person's share
+  budgetMax        Int
+  moveInDate       DateTime
+  genderPreference GenderPreference @default(ANY)
+
+  // Lifestyle quiz (FLATS)
+  food     Food // F
+  cooking  Frequency
+  sleep    SleepTime // L
+  wfh      Frequency
+  smoking  Smoking // A
+  drinking Drinking
+  dishes   Int // T: 1 = right after eating … 4 = when we run out of plates
+  cleaning CleaningStyle
+  guests   Int // S: 1 = rarely … 4 = our place is the hangout
+  pets     Pets
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([city])
+  @@map("profiles")
 }

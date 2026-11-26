@@ -1,25 +1,26 @@
-import { Link } from 'react-router';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { useForm } from 'react-hook-form';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AppShell } from '@/components/app/AppShell';
 import { Avatar, Chip, VerifiedTick } from '@/components/app/bits';
 import { buttonClasses } from '@/components/ui/buttonClasses';
+import { Field } from '@/components/ui/Field';
 import { FLATS, type FlatsKey } from '@/lib/flats';
-import { me, rupees } from '@/mocks/data';
+import { answerLabel, colorFor, formatDate, rupees, type Profile } from '@/lib/profile';
+import { api, ApiRequestError } from '@/lib/api';
 import { useAuthStore } from '@/store/auth';
 import { useLogout } from '@/hooks/useAuth';
+import { useMyProfile, useUpdateProfile } from '@/hooks/useProfile';
 
-/** Your own profile. Stage 2: GET/PATCH /api/profiles/me */
+/** Your own profile. GET / PATCH /api/profiles/me */
 export function ProfilePage() {
-  const user = useAuthStore((s) => s.user);
-  const name = user?.name ?? me.name;
-  const logout = useLogout();
+  const user = useAuthStore((s) => s.user)!;
+  const { data: profile, isPending, isError } = useMyProfile();
+  const [editing, setEditing] = useState(false);
 
-  const answers: { key: FlatsKey; value: string }[] = [
-    { key: 'food', value: me.prefs.food },
-    { key: 'lights', value: `Sleeps ${me.prefs.sleep}` },
-    { key: 'air', value: `Smoking: ${me.prefs.smoking.toLowerCase()}` },
-    { key: 'tidiness', value: `Tidiness ${me.prefs.cleanliness} out of 5, dishes the same night` },
-    { key: 'social', value: `Guests rarely, ${me.prefs.pets.toLowerCase()}` },
-  ];
+  if (isPending) return <AppShell>Loading your profile…</AppShell>;
+  if (isError) return <AppShell>Couldn't load your profile. Refresh to try again.</AppShell>;
 
   return (
     <AppShell>
@@ -27,105 +28,390 @@ export function ProfilePage() {
         <section className="h-fit rounded-[28px] border-2 border-ink bg-white">
           <div className="grid-paper rounded-t-[26px] border-b-2 border-ink bg-butter/60 px-6 pt-8 pb-6">
             <Avatar
-              name={name}
-              color={me.color}
+              name={user.name}
+              color={colorFor(user.id)}
               size={96}
-              verified={user?.isVerified ?? me.verified}
+              verified={user.isVerified}
             />
-            <h1 className="mt-5 font-display text-[40px] leading-none">{name}</h1>
-            <p className="mt-2 text-ink-soft">{user?.email ?? me.occupation}</p>
+            <h1 className="mt-5 font-display text-[40px] leading-none">
+              {user.name}
+              {profile && `, ${profile.age}`}
+            </h1>
+            <p className="mt-2 text-ink-soft">{profile?.occupation ?? user.email}</p>
           </div>
+
           <div className="space-y-5 p-6">
-            <p className="leading-relaxed">{me.bio}</p>
-            <div className="flex flex-wrap gap-2">
-              <Chip tone="solid">
-                {rupees(me.budget[0])}–{rupees(me.budget[1])}
-              </Chip>
-              <Chip>Moving {me.moveIn}</Chip>
-              {me.areas.map((a) => (
-                <Chip key={a}>{a}</Chip>
-              ))}
-            </div>
-            <div className="flex gap-2 pt-2">
-              <button className={buttonClasses('primary', 'flex-1')}>Edit profile</button>
-              <Link to="/onboarding" className={buttonClasses('outline')}>
-                Retake quiz
-              </Link>
-            </div>
+            {!profile ? (
+              <>
+                <p>Take the lifestyle quiz so we can find people who live like you.</p>
+                <Link to="/onboarding" className={buttonClasses('primary', 'w-full')}>
+                  Take the quiz
+                </Link>
+              </>
+            ) : editing ? (
+              <EditProfileForm profile={profile} onDone={() => setEditing(false)} />
+            ) : (
+              <>
+                {profile.bio && <p className="leading-relaxed">{profile.bio}</p>}
+                <div className="flex flex-wrap gap-2">
+                  <Chip tone="solid">
+                    {rupees(profile.budgetMin)}–{rupees(profile.budgetMax)}
+                  </Chip>
+                  <Chip>Moving {formatDate(profile.moveInDate)}</Chip>
+                  <Chip>{profile.city}</Chip>
+                  {profile.areas.map((a) => (
+                    <Chip key={a}>{a}</Chip>
+                  ))}
+                </div>
+                <div className="flex gap-2 pt-2">
+                  <button
+                    onClick={() => setEditing(true)}
+                    className={buttonClasses('primary', 'flex-1')}
+                  >
+                    Edit profile
+                  </button>
+                  <Link to="/onboarding" className={buttonClasses('outline')}>
+                    Retake quiz
+                  </Link>
+                </div>
+              </>
+            )}
           </div>
         </section>
 
         <div className="space-y-8">
-          <section>
-            <h2 className="font-display text-3xl">How you live</h2>
-            <p className="mt-1 text-ink-soft">
-              This is what other people see, and what your matches are scored on.
-            </p>
-            <ul className="mt-5 grid gap-3">
-              {answers.map(({ key, value }) => (
-                <li
-                  key={key}
-                  className="flex items-center gap-4 rounded-2xl border-2 border-ink bg-white p-4"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="grid size-12 shrink-0 place-items-center rounded-xl border-2 border-ink text-2xl font-black"
-                    style={{
-                      background: FLATS[key].color,
-                      color: FLATS[key].ink,
-                      fontStretch: '125%',
-                    }}
-                  >
-                    {FLATS[key].letter}
-                  </span>
-                  <span>
-                    <span className="block text-sm text-ink-soft">{FLATS[key].name}</span>
-                    <span className="font-semibold">{value}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
+          {profile && <HowYouLive profile={profile} />}
 
-          <section className="flex flex-wrap items-center gap-4 rounded-[24px] border-2 border-ink bg-sky/40 p-6">
-            <VerifiedTick className="size-10" />
-            <div className="flex-1">
-              <h2 className="font-display text-2xl">You're verified</h2>
-              <p className="text-sm text-ink-soft">
-                Your college ID was checked on 12 November. We only keep that you're verified, never
-                the ID itself.
-              </p>
-            </div>
-          </section>
+          {user.isVerified && (
+            <section className="flex flex-wrap items-center gap-4 rounded-[24px] border-2 border-ink bg-sky/40 p-6">
+              <VerifiedTick className="size-10" />
+              <div className="flex-1">
+                <h2 className="font-display text-2xl">You're verified</h2>
+                <p className="text-sm text-ink-soft">
+                  We only keep that you're verified, never the ID itself.
+                </p>
+              </div>
+            </section>
+          )}
 
-          <section className="rounded-[24px] border-2 border-ink bg-white p-6">
-            <h2 className="font-display text-2xl">Account</h2>
-            <ul className="mt-4 divide-y divide-ink/15 text-[15px]">
-              {['Change password', 'Notification settings', 'Blocked people'].map((item) => (
-                <li key={item}>
-                  <button className="w-full py-3 text-left font-semibold hover:underline">
-                    {item}
-                  </button>
-                </li>
-              ))}
-              <li>
-                <button
-                  onClick={() => logout.mutate()}
-                  disabled={logout.isPending}
-                  className="w-full py-3 text-left font-semibold hover:underline"
-                >
-                  {logout.isPending ? 'Logging out…' : 'Log out'}
-                </button>
-              </li>
-              <li>
-                <button className="w-full py-3 text-left font-semibold text-tomato-deep hover:underline">
-                  Delete my account
-                </button>
-              </li>
-            </ul>
-          </section>
+          <AccountSettings />
         </div>
       </div>
     </AppShell>
+  );
+}
+
+function HowYouLive({ profile }: { profile: Profile }) {
+  const rows: { key: FlatsKey; lines: string[] }[] = [
+    {
+      key: 'food',
+      lines: [
+        answerLabel('food', profile.food),
+        `Cooks: ${answerLabel('cooking', profile.cooking).toLowerCase()}`,
+      ],
+    },
+    {
+      key: 'lights',
+      lines: [
+        `Asleep ${answerLabel('sleep', profile.sleep).toLowerCase()}`,
+        `Works from home: ${answerLabel('wfh', profile.wfh).toLowerCase()}`,
+      ],
+    },
+    {
+      key: 'air',
+      lines: [
+        `Smoking: ${answerLabel('smoking', profile.smoking).toLowerCase()}`,
+        `Drinking: ${answerLabel('drinking', profile.drinking).toLowerCase()}`,
+      ],
+    },
+    {
+      key: 'tidiness',
+      lines: [
+        `Dishes: ${answerLabel('dishes', profile.dishes).toLowerCase()}`,
+        `Cleaning: ${answerLabel('cleaning', profile.cleaning).toLowerCase()}`,
+      ],
+    },
+    {
+      key: 'social',
+      lines: [
+        `Guests: ${answerLabel('guests', profile.guests).toLowerCase()}`,
+        `Pets: ${answerLabel('pets', profile.pets).toLowerCase()}`,
+      ],
+    },
+  ];
+
+  return (
+    <section>
+      <h2 className="font-display text-3xl">How you live</h2>
+      <p className="mt-1 text-ink-soft">
+        This is what other people see, and what your matches are scored on.
+      </p>
+      <ul className="mt-5 grid gap-3">
+        {rows.map(({ key, lines }) => (
+          <li
+            key={key}
+            className="flex items-center gap-4 rounded-2xl border-2 border-ink bg-white p-4"
+          >
+            <span
+              aria-hidden="true"
+              className="grid size-12 shrink-0 place-items-center rounded-xl border-2 border-ink text-2xl font-black"
+              style={{ background: FLATS[key].color, color: FLATS[key].ink, fontStretch: '125%' }}
+            >
+              {FLATS[key].letter}
+            </span>
+            <span>
+              <span className="block text-sm text-ink-soft">{FLATS[key].name}</span>
+              <span className="font-semibold">{lines[0]}</span>
+              <span className="block text-sm">{lines[1]}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+type EditValues = {
+  occupation: string;
+  bio: string;
+  areas: string;
+  budgetMin: string;
+  budgetMax: string;
+  moveInDate: string;
+};
+
+function EditProfileForm({ profile, onDone }: { profile: Profile; onDone: () => void }) {
+  const update = useUpdateProfile();
+  const {
+    register,
+    handleSubmit,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm<EditValues>({
+    defaultValues: {
+      occupation: profile.occupation,
+      bio: profile.bio,
+      areas: profile.areas.join(', '),
+      budgetMin: String(profile.budgetMin),
+      budgetMax: String(profile.budgetMax),
+      moveInDate: profile.moveInDate.slice(0, 10),
+    },
+  });
+
+  const onSubmit = handleSubmit(async (v) => {
+    try {
+      await update.mutateAsync({
+        occupation: v.occupation,
+        bio: v.bio,
+        areas: v.areas
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+        budgetMin: Number(v.budgetMin),
+        budgetMax: Number(v.budgetMax),
+        moveInDate: v.moveInDate,
+      });
+      onDone();
+    } catch (err) {
+      // Show the server's field errors under the right inputs
+      if (err instanceof ApiRequestError && err.details) {
+        for (const [field, msgs] of Object.entries(err.details)) {
+          setError(field as keyof EditValues, { message: msgs[0] });
+        }
+      } else setError('root', { message: 'Could not save. Try again.' });
+    }
+  });
+
+  return (
+    <form onSubmit={onSubmit} className="space-y-4" noValidate>
+      {errors.root && (
+        <p role="alert" className="text-sm font-semibold text-tomato-deep">
+          {errors.root.message}
+        </p>
+      )}
+      <Field
+        label="What do you do?"
+        error={errors.occupation?.message}
+        {...register('occupation')}
+      />
+      <div>
+        <label htmlFor="bio" className="mb-1.5 block text-sm font-semibold">
+          About you
+        </label>
+        <textarea
+          id="bio"
+          rows={3}
+          className="w-full rounded-xl border-2 border-ink bg-white px-4 py-3"
+          {...register('bio')}
+        />
+      </div>
+      <Field
+        label="Areas"
+        hint="Separate with commas"
+        error={errors.areas?.message}
+        {...register('areas')}
+      />
+      <div className="grid grid-cols-2 gap-3">
+        <Field
+          label="Budget from (₹)"
+          type="number"
+          error={errors.budgetMin?.message}
+          {...register('budgetMin')}
+        />
+        <Field
+          label="Budget up to (₹)"
+          type="number"
+          error={errors.budgetMax?.message}
+          {...register('budgetMax')}
+        />
+      </div>
+      <Field
+        label="Move-in date"
+        type="date"
+        error={errors.moveInDate?.message}
+        {...register('moveInDate')}
+      />
+      <div className="flex gap-2 pt-1">
+        <button disabled={isSubmitting} className={buttonClasses('primary', 'flex-1')}>
+          {isSubmitting ? 'Saving…' : 'Save changes'}
+        </button>
+        <button type="button" onClick={onDone} className={buttonClasses('outline')}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function AccountSettings() {
+  const logout = useLogout();
+  const [open, setOpen] = useState<'password' | 'delete' | null>(null);
+
+  return (
+    <section className="rounded-[24px] border-2 border-ink bg-white p-6">
+      <h2 className="font-display text-2xl">Account</h2>
+      <ul className="mt-4 divide-y divide-ink/15 text-[15px]">
+        <li>
+          <button
+            onClick={() => setOpen(open === 'password' ? null : 'password')}
+            className="w-full py-3 text-left font-semibold hover:underline"
+            aria-expanded={open === 'password'}
+          >
+            Change password
+          </button>
+          {open === 'password' && <ChangePasswordForm />}
+        </li>
+        <li>
+          <button
+            onClick={() => logout.mutate()}
+            disabled={logout.isPending}
+            className="w-full py-3 text-left font-semibold hover:underline"
+          >
+            {logout.isPending ? 'Logging out…' : 'Log out'}
+          </button>
+        </li>
+        <li>
+          <button
+            onClick={() => setOpen(open === 'delete' ? null : 'delete')}
+            className="w-full py-3 text-left font-semibold text-tomato-deep hover:underline"
+            aria-expanded={open === 'delete'}
+          >
+            Delete my account
+          </button>
+          {open === 'delete' && <DeleteAccountForm />}
+        </li>
+      </ul>
+    </section>
+  );
+}
+
+function ChangePasswordForm() {
+  const navigate = useNavigate();
+  const clear = useAuthStore((s) => s.clearSession);
+  const {
+    register,
+    handleSubmit,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm<{ currentPassword: string; newPassword: string }>();
+
+  const onSubmit = handleSubmit(async (values) => {
+    try {
+      await api('/auth/password', { method: 'PATCH', body: values });
+      // The server ended every session, so log in again with the new password
+      navigate('/login', { replace: true });
+      clear();
+    } catch (err) {
+      if (err instanceof ApiRequestError && err.details?.newPassword) {
+        setError('newPassword', { message: err.details.newPassword[0] });
+      } else
+        setError('currentPassword', { message: err instanceof Error ? err.message : 'Try again' });
+    }
+  });
+
+  return (
+    <form onSubmit={onSubmit} className="space-y-3 pb-4" noValidate>
+      <Field
+        label="Current password"
+        type="password"
+        autoComplete="current-password"
+        error={errors.currentPassword?.message}
+        {...register('currentPassword')}
+      />
+      <Field
+        label="New password"
+        type="password"
+        autoComplete="new-password"
+        hint="At least 8 characters, with one number"
+        error={errors.newPassword?.message}
+        {...register('newPassword')}
+      />
+      <button disabled={isSubmitting} className={buttonClasses('primary', 'px-5 py-2')}>
+        {isSubmitting ? 'Changing…' : 'Change password'}
+      </button>
+    </form>
+  );
+}
+
+function DeleteAccountForm() {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const clear = useAuthStore((s) => s.clearSession);
+  const [password, setPassword] = useState('');
+  const del = useMutation({
+    mutationFn: () => api('/auth/me', { method: 'DELETE', body: { password } }),
+    onSuccess: () => {
+      navigate('/', { replace: true });
+      clear();
+      qc.clear();
+    },
+  });
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        del.mutate();
+      }}
+      className="space-y-3 pb-4"
+    >
+      <p className="text-sm">
+        This permanently deletes your profile, listings and matches. Enter your password to confirm.
+      </p>
+      <Field
+        label="Password"
+        type="password"
+        autoComplete="current-password"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+        error={del.error?.message}
+      />
+      <button
+        disabled={!password || del.isPending}
+        className="rounded-pill border-2 border-ink bg-tomato-deep px-5 py-2 font-semibold text-paper disabled:opacity-50"
+      >
+        {del.isPending ? 'Deleting…' : 'Delete my account'}
+      </button>
+    </form>
   );
 }

@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router';
 import { Logo } from '../layout/SiteHeader';
 import { Avatar } from './bits';
-import { me, conversations } from '@/mocks/data';
+import { conversations } from '@/mocks/data';
+import { colorFor } from '@/lib/profile';
 import { useAuthStore } from '@/store/auth';
 
 const nav = [
@@ -25,7 +26,6 @@ const unread = conversations.reduce((n, c) => n + c.unread, 0);
 /** Layout for every signed-in screen: ruled top bar on desktop, tab bar on mobile. */
 export function AppShell({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   const user = useAuthStore((s) => s.user);
-  const name = user?.name ?? me.name; // sample name in the demo preview
   return (
     <div className="min-h-dvh pb-20 md:pb-0">
       <header className="sticky top-0 z-30 border-b-2 border-ink bg-paper">
@@ -59,10 +59,10 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
               className="rounded-full p-1 hover:bg-paper-deep"
             >
               <Avatar
-                name={name}
-                color={me.color}
+                name={user?.name ?? '?'}
+                color={colorFor(user?.id ?? '')}
                 size={38}
-                verified={user?.isVerified ?? me.verified}
+                verified={user?.isVerified}
               />
             </NavLink>
           </div>
