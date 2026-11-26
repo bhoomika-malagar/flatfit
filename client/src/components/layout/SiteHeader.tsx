@@ -1,8 +1,10 @@
 import { Link } from 'react-router';
+import { useAuthStore } from '@/store/auth';
 import { buttonClasses } from '../ui/buttonClasses';
 
 /** Notebook-style header: content sits in ruled cells, like the index page of a ledger. */
 export function SiteHeader() {
+  const loggedIn = useAuthStore((s) => s.status === 'authenticated');
   return (
     <header className="border-b-2 border-ink bg-paper">
       <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto] md:grid-cols-[auto_1fr_1fr_auto]">
@@ -33,9 +35,15 @@ export function SiteHeader() {
               How it works
             </a>
           </span>
-          <Link to="/login" className={buttonClasses('outline', 'px-5 py-2')}>
-            Log in
-          </Link>
+          {loggedIn ? (
+            <Link to="/discover" className={buttonClasses('primary', 'px-5 py-2')}>
+              Open FlatFit
+            </Link>
+          ) : (
+            <Link to="/login" className={buttonClasses('outline', 'px-5 py-2')}>
+              Log in
+            </Link>
+          )}
         </div>
       </div>
     </header>

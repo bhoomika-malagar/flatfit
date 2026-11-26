@@ -1,0 +1,33 @@
+import { Router } from 'express';
+import { validate } from '../../middleware/validate.js';
+import { requireAuth } from '../../middleware/auth.js';
+import { authLimiter } from '../../middleware/rateLimit.js';
+import * as controller from './auth.controller.js';
+import {
+  changePasswordSchema,
+  deleteAccountSchema,
+  loginSchema,
+  registerSchema,
+} from './auth.schemas.js';
+
+export const authRouter = Router();
+
+//          method + path         middleware (in order)                     handler
+authRouter.post('/register', authLimiter, validate({ body: registerSchema }), controller.register);
+authRouter.post('/login', authLimiter, validate({ body: loginSchema }), controller.login);
+authRouter.post('/refresh', controller.refresh);
+authRouter.post('/logout', controller.logout);
+
+authRouter.get('/me', requireAuth, controller.me);
+authRouter.patch(
+  '/password',
+  requireAuth,
+  validate({ body: changePasswordSchema }),
+  controller.changePassword,
+);
+authRouter.delete(
+  '/me',
+  requireAuth,
+  validate({ body: deleteAccountSchema }),
+  controller.deleteAccount,
+);

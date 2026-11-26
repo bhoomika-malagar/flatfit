@@ -4,7 +4,7 @@ import { AppShell } from '@/components/app/AppShell';
 import { Avatar, Chip, PageTitle, RoomArt, ScoreBreakdown } from '@/components/app/bits';
 import { buttonClasses } from '@/components/ui/buttonClasses';
 import { getPerson, listings, rupees } from '@/mocks/data';
-import { Field } from './auth/AuthPages';
+import { Field } from '@/components/ui/Field';
 import { NotFoundPage } from './NotFoundPage';
 
 type Sort = 'fit' | 'rent-asc' | 'rent-desc';

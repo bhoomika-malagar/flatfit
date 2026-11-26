@@ -4,9 +4,15 @@ import { Avatar, Chip, VerifiedTick } from '@/components/app/bits';
 import { buttonClasses } from '@/components/ui/buttonClasses';
 import { FLATS, type FlatsKey } from '@/lib/flats';
 import { me, rupees } from '@/mocks/data';
+import { useAuthStore } from '@/store/auth';
+import { useLogout } from '@/hooks/useAuth';
 
 /** Your own profile. Stage 2: GET/PATCH /api/profiles/me */
 export function ProfilePage() {
+  const user = useAuthStore((s) => s.user);
+  const name = user?.name ?? me.name;
+  const logout = useLogout();
+
   const answers: { key: FlatsKey; value: string }[] = [
     { key: 'food', value: me.prefs.food },
     { key: 'lights', value: `Sleeps ${me.prefs.sleep}` },
@@ -20,11 +26,14 @@ export function ProfilePage() {
       <div className="grid gap-8 lg:grid-cols-[1fr_1.3fr]">
         <section className="h-fit rounded-[28px] border-2 border-ink bg-white">
           <div className="grid-paper rounded-t-[26px] border-b-2 border-ink bg-butter/60 px-6 pt-8 pb-6">
-            <Avatar name={me.name} color={me.color} size={96} verified={me.verified} />
-            <h1 className="mt-5 font-display text-[40px] leading-none">
-              {me.name}, {me.age}
-            </h1>
-            <p className="mt-2 text-ink-soft">{me.occupation}</p>
+            <Avatar
+              name={name}
+              color={me.color}
+              size={96}
+              verified={user?.isVerified ?? me.verified}
+            />
+            <h1 className="mt-5 font-display text-[40px] leading-none">{name}</h1>
+            <p className="mt-2 text-ink-soft">{user?.email ?? me.occupation}</p>
           </div>
           <div className="space-y-5 p-6">
             <p className="leading-relaxed">{me.bio}</p>
@@ -92,15 +101,22 @@ export function ProfilePage() {
           <section className="rounded-[24px] border-2 border-ink bg-white p-6">
             <h2 className="font-display text-2xl">Account</h2>
             <ul className="mt-4 divide-y divide-ink/15 text-[15px]">
-              {['Change password', 'Notification settings', 'Blocked people', 'Log out'].map(
-                (item) => (
-                  <li key={item}>
-                    <button className="w-full py-3 text-left font-semibold hover:underline">
-                      {item}
-                    </button>
-                  </li>
-                ),
-              )}
+              {['Change password', 'Notification settings', 'Blocked people'].map((item) => (
+                <li key={item}>
+                  <button className="w-full py-3 text-left font-semibold hover:underline">
+                    {item}
+                  </button>
+                </li>
+              ))}
+              <li>
+                <button
+                  onClick={() => logout.mutate()}
+                  disabled={logout.isPending}
+                  className="w-full py-3 text-left font-semibold hover:underline"
+                >
+                  {logout.isPending ? 'Logging out…' : 'Log out'}
+                </button>
+              </li>
               <li>
                 <button className="w-full py-3 text-left font-semibold text-tomato-deep hover:underline">
                   Delete my account

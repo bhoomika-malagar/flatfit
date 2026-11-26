@@ -11,6 +11,12 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
   DATABASE_URL: z.string().url(),
   CLIENT_URL: z.string().url().default('http://localhost:5173'),
+
+  // Auth (Stage 1)
+  JWT_ACCESS_SECRET: z.string().min(32, 'Use at least 32 random characters'),
+  ACCESS_TOKEN_TTL_MINUTES: z.coerce.number().int().positive().default(15),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
+  BCRYPT_ROUNDS: z.coerce.number().int().min(4).max(15).default(12),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -22,3 +28,4 @@ if (!parsed.success) {
 
 export const env = parsed.data;
 export const isProduction = env.NODE_ENV === 'production';
+export const isTest = env.NODE_ENV === 'test';

@@ -33,6 +33,15 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     return;
   }
 
+  // Body wasn't valid JSON (thrown by express.json())
+  if (err?.type === 'entity.parse.failed') {
+    res.status(400).json({
+      success: false,
+      error: { code: 'BAD_JSON', message: 'The request body is not valid JSON' },
+    });
+    return;
+  }
+
   // Unknown error: log everything, but never leak internals to clients in production
   console.error(err);
   res.status(500).json({

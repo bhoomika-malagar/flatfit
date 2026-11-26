@@ -10,31 +10,43 @@ import { NewRoomPage, RoomDetailPage, RoomsPage } from './pages/RoomsPages';
 import { ProfilePage } from './pages/ProfilePage';
 import { AdminPage } from './pages/AdminPage';
 import { ScreenSwitcher } from './components/dev/ScreenSwitcher';
+import { AuthBootstrap, DEMO_MODE, GuestOnly, RequireAuth } from './components/auth/AuthGate';
 
 /**
- * All routes. Screens currently use sample data from src/mocks;
- * each stage connects them to the API (and Stage 1 adds route protection).
+ * Routes are grouped by who may see them.
+ * Screens not yet connected to the API still use sample data from src/mocks.
  */
 export function App() {
   return (
-    <>
+    <AuthBootstrap>
       <Routes>
+        {/* Anyone */}
         <Route path="/" element={<LandingPage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/signup" element={<SignupPage />} />
-        <Route path="/onboarding" element={<OnboardingPage />} />
-        <Route path="/discover" element={<DiscoverPage />} />
-        <Route path="/matches" element={<MatchesPage />} />
-        <Route path="/chat" element={<ChatPage />} />
-        <Route path="/chat/:id" element={<ChatPage />} />
-        <Route path="/rooms" element={<RoomsPage />} />
-        <Route path="/rooms/new" element={<NewRoomPage />} />
-        <Route path="/rooms/:id" element={<RoomDetailPage />} />
-        <Route path="/profile" element={<ProfilePage />} />
-        <Route path="/admin" element={<AdminPage />} />
+
+        {/* Only when logged out */}
+        <Route element={<GuestOnly />}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/signup" element={<SignupPage />} />
+        </Route>
+
+        {/* Only when logged in */}
+        <Route element={<RequireAuth />}>
+          <Route path="/onboarding" element={<OnboardingPage />} />
+          <Route path="/discover" element={<DiscoverPage />} />
+          <Route path="/matches" element={<MatchesPage />} />
+          <Route path="/chat" element={<ChatPage />} />
+          <Route path="/chat/:id" element={<ChatPage />} />
+          <Route path="/rooms" element={<RoomsPage />} />
+          <Route path="/rooms/new" element={<NewRoomPage />} />
+          <Route path="/rooms/:id" element={<RoomDetailPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          {/* Stage 6 adds an admin-only role check */}
+          <Route path="/admin" element={<AdminPage />} />
+        </Route>
+
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
-      {import.meta.env.VITE_SCREEN_SWITCHER === 'true' && <ScreenSwitcher />}
-    </>
+      {DEMO_MODE && <ScreenSwitcher />}
+    </AuthBootstrap>
   );
 }

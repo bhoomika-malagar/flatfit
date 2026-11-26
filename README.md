@@ -8,15 +8,15 @@ FlatFit is a flatmate-matching platform for Indian cities. Most rental apps matc
 
 ## Tech stack
 
-**Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, React Router, TanStack Query
-**Backend:** Node.js, Express 5, TypeScript, Zod
+**Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, React Router, TanStack Query, Zustand, React Hook Form + Zod
+**Backend:** Node.js, Express 5, TypeScript, Zod, JWT, bcrypt
 **Database:** PostgreSQL 16, Prisma 7
 **Tooling:** ESLint, Prettier, Vitest, Supertest, Docker Compose, GitHub Actions
 
 ## Progress
 
 - [x] Stage 0: Foundation (monorepo, API skeleton, database, design system, CI)
-- [ ] Stage 1: Authentication
+- [x] Stage 1: Authentication (JWT + rotating refresh tokens, bcrypt, protected routes)
 - [ ] Stage 2: Profile and lifestyle quiz
 - [ ] Stage 3: Listings
 - [ ] Stage 4: Matching engine and swipe deck
@@ -34,6 +34,7 @@ cd flatfit
 npm install                          # installs client + server, generates the Prisma client
 cp server/.env.example server/.env   # Windows PowerShell: copy server\.env.example server\.env
 npm run db:up                        # starts Postgres in Docker
+npm run db:migrate -w server         # creates the tables
 npm run dev                          # API on :4000, web app on :5173
 ```
 

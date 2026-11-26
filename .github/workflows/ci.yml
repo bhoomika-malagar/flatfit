@@ -28,6 +28,8 @@ jobs:
       DATABASE_URL: postgresql://flatfit:flatfit@localhost:5432/flatfit_test
       NODE_ENV: test
       CLIENT_URL: http://localhost:5173
+      JWT_ACCESS_SECRET: ci-only-secret-that-is-at-least-32-characters
+      BCRYPT_ROUNDS: '4'
 
     steps:
       - uses: actions/checkout@v4
@@ -42,9 +44,6 @@ jobs:
 
       - name: Generate Prisma client
         run: npm run db:generate -w server
-
-      - name: Apply migrations
-        run: npm run db:deploy -w server
 
       - name: Format
         run: npm run format:check

@@ -1,8 +1,20 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router';
+import type { ReactNode } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import {
+  useForm,
+  useWatch,
+  type FieldValues,
+  type Path,
+  type UseFormSetError,
+} from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { Logo } from '@/components/layout/SiteHeader';
 import { buttonClasses } from '@/components/ui/buttonClasses';
+import { Field } from '@/components/ui/Field';
 import { FLATS, FLATS_ORDER } from '@/lib/flats';
+import { ApiRequestError } from '@/lib/api';
+import { loginSchema, signupSchema, type LoginValues, type SignupValues } from '@/lib/validation';
+import { useLogin, useSignup } from '@/hooks/useAuth';
 
 /** Split layout: brand panel on the left, form on the right. */
 function AuthLayout({ children }: { children: ReactNode }) {
@@ -52,53 +64,63 @@ function AuthLayout({ children }: { children: ReactNode }) {
   );
 }
 
-export function Field({
-  label,
-  hint,
-  error,
-  ...input
-}: React.InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; error?: string }) {
-  const id = input.id ?? input.name;
+/**
+ * Puts server errors where the user will see them:
+ * field errors from the API (400) go under the matching input,
+ * anything else becomes a message at the top of the form.
+ */
+function applyServerError<T extends FieldValues>(err: unknown, setError: UseFormSetError<T>) {
+  if (err instanceof ApiRequestError && err.details) {
+    for (const [field, messages] of Object.entries(err.details)) {
+      setError(field as Path<T>, { message: messages[0] });
+    }
+    return;
+  }
+  if (err instanceof ApiRequestError && err.code === 'CONFLICT') {
+    setError('email' as Path<T>, { message: err.message });
+    return;
+  }
+  setError('root' as Path<T>, {
+    message: err instanceof Error ? err.message : 'Something went wrong. Try again.',
+  });
+}
+
+function FormAlert({ message }: { message?: string }) {
+  if (!message) return null;
   return (
-    <div>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-semibold">
-        {label}
-      </label>
-      <input
-        id={id}
-        className={`w-full rounded-xl border-2 bg-white px-4 py-3 text-[15px] outline-none transition-shadow focus:shadow-[0_0_0_3px_var(--color-sky)] ${
-          error ? 'border-tomato' : 'border-ink'
-        }`}
-        aria-invalid={!!error}
-        aria-describedby={error || hint ? `${id}-note` : undefined}
-        {...input}
-      />
-      {(error || hint) && (
-        <p
-          id={`${id}-note`}
-          className={`mt-1.5 text-sm ${error ? 'text-tomato-deep' : 'text-ink-soft'}`}
-        >
-          {error ?? hint}
-        </p>
-      )}
-    </div>
+    <p
+      role="alert"
+      className="rounded-xl border-2 border-tomato bg-tomato/10 px-4 py-3 text-sm font-semibold"
+    >
+      {message}
+    </p>
   );
+}
+
+/** Only allow redirects inside the app (an open redirect could send users to a phishing site). */
+function safeNext(next: string | null) {
+  return next && next.startsWith('/') && !next.startsWith('//') ? next : '/discover';
 }
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const [error, setError] = useState<string>();
+  const [params] = useSearchParams();
+  const login = useLogin();
+  const {
+    register,
+    handleSubmit,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm<LoginValues>({ resolver: zodResolver(loginSchema) });
 
-  function onSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const data = new FormData(e.currentTarget);
-    // Stage 1 replaces this with POST /api/auth/login
-    if (!String(data.get('email')).includes('@')) {
-      setError('Enter the email you signed up with, like name@example.com');
-      return;
+  const onSubmit = handleSubmit(async (values) => {
+    try {
+      await login.mutateAsync(values);
+      navigate(safeNext(params.get('next')), { replace: true });
+    } catch (err) {
+      applyServerError(err, setError);
     }
-    navigate('/discover');
-  }
+  });
 
   return (
     <AuthLayout>
@@ -106,14 +128,24 @@ export function LoginPage() {
       <p className="mt-3 text-ink-soft">Log in to see your matches and messages.</p>
 
       <form onSubmit={onSubmit} className="mt-8 space-y-5" noValidate>
-        <Field label="Email" name="email" type="email" autoComplete="email" error={error} />
-        <Field label="Password" name="password" type="password" autoComplete="current-password" />
-        <div className="flex justify-end">
-          <a href="#" className="text-sm font-semibold underline-offset-4 hover:underline">
-            Forgot password?
-          </a>
-        </div>
-        <button className={buttonClasses('primary', 'w-full')}>Log in</button>
+        <FormAlert message={errors.root?.message} />
+        <Field
+          label="Email"
+          type="email"
+          autoComplete="email"
+          error={errors.email?.message}
+          {...register('email')}
+        />
+        <Field
+          label="Password"
+          type="password"
+          autoComplete="current-password"
+          error={errors.password?.message}
+          {...register('password')}
+        />
+        <button disabled={isSubmitting} className={buttonClasses('primary', 'w-full')}>
+          {isSubmitting ? 'Logging in…' : 'Log in'}
+        </button>
       </form>
 
       <p className="mt-8 text-center text-sm text-ink-soft">
@@ -128,7 +160,28 @@ export function LoginPage() {
 
 export function SignupPage() {
   const navigate = useNavigate();
-  const [intent, setIntent] = useState<'need' | 'have'>('need');
+  const [params] = useSearchParams();
+  const signup = useSignup();
+  const {
+    register,
+    handleSubmit,
+    setError,
+    control,
+    formState: { errors, isSubmitting },
+  } = useForm<SignupValues>({
+    resolver: zodResolver(signupSchema),
+    defaultValues: { intent: params.get('intent') === 'have-room' ? 'HAVE_ROOM' : 'NEED_ROOM' },
+  });
+  const intent = useWatch({ control, name: 'intent' });
+
+  const onSubmit = handleSubmit(async (values) => {
+    try {
+      await signup.mutateAsync(values);
+      navigate('/onboarding', { replace: true });
+    } catch (err) {
+      applyServerError(err, setError);
+    }
+  });
 
   return (
     <AuthLayout>
@@ -137,20 +190,15 @@ export function SignupPage() {
         Then a three-minute quiz, and you'll see your first matches.
       </p>
 
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          navigate('/onboarding'); // Stage 1: POST /api/auth/register
-        }}
-        className="mt-8 space-y-5"
-      >
+      <form onSubmit={onSubmit} className="mt-8 space-y-5" noValidate>
+        <FormAlert message={errors.root?.message} />
         <fieldset>
           <legend className="mb-1.5 text-sm font-semibold">What are you looking for?</legend>
           <div className="grid grid-cols-2 gap-2">
             {(
               [
-                ['need', 'A room or flatmate', 'I need a place'],
-                ['have', 'Someone for my room', 'I have a place'],
+                ['NEED_ROOM', 'A room or flatmate', 'I need a place'],
+                ['HAVE_ROOM', 'Someone for my room', 'I have a place'],
               ] as const
             ).map(([value, title, sub]) => (
               <label
@@ -159,14 +207,7 @@ export function SignupPage() {
                   intent === value ? 'bg-butter' : 'bg-white hover:bg-paper-deep'
                 }`}
               >
-                <input
-                  type="radio"
-                  name="intent"
-                  value={value}
-                  checked={intent === value}
-                  onChange={() => setIntent(value)}
-                  className="sr-only"
-                />
+                <input type="radio" value={value} className="sr-only" {...register('intent')} />
                 <span className="block font-semibold">{title}</span>
                 <span className="text-sm text-ink-soft">{sub}</span>
               </label>
@@ -174,16 +215,30 @@ export function SignupPage() {
           </div>
         </fieldset>
 
-        <Field label="Full name" name="name" autoComplete="name" />
-        <Field label="Email" name="email" type="email" autoComplete="email" />
+        <Field
+          label="Full name"
+          autoComplete="name"
+          error={errors.name?.message}
+          {...register('name')}
+        />
+        <Field
+          label="Email"
+          type="email"
+          autoComplete="email"
+          error={errors.email?.message}
+          {...register('email')}
+        />
         <Field
           label="Password"
-          name="password"
           type="password"
           autoComplete="new-password"
           hint="At least 8 characters, with one number"
+          error={errors.password?.message}
+          {...register('password')}
         />
-        <button className={buttonClasses('primary', 'w-full')}>Create account</button>
+        <button disabled={isSubmitting} className={buttonClasses('primary', 'w-full')}>
+          {isSubmitting ? 'Creating your account…' : 'Create account'}
+        </button>
         <p className="text-center text-xs leading-relaxed text-ink-soft">
           We never show your phone number or email to other people.
         </p>

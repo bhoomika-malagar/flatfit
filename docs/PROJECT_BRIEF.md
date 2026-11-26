@@ -168,7 +168,9 @@ Lives in `server/src/modules/matching/`. The scoring functions must be **pure** 
 
 **Frontend-first:** every screen already exists in `client/src/pages` using sample data from `client/src/mocks/data.ts` (shapes match the planned API). Each stage builds the backend for its feature, then replaces the mock import on those screens with a TanStack Query hook in `client/src/hooks`. Keep the existing UI and design; extend it rather than rebuilding. Delete a mock once nothing imports it.
 
-Screens: `/` landing, `/signup`, `/login`, `/onboarding` (quiz), `/discover` (swipe deck), `/matches`, `/chat/:id`, `/rooms`, `/rooms/:id`, `/rooms/new`, `/profile`, `/admin`. Run `VITE_SCREEN_SWITCHER=true npm run dev -w client` for a menu that jumps between them.
+Screens: `/` landing, `/signup`, `/login`, `/onboarding` (quiz), `/discover` (swipe deck), `/matches`, `/chat/:id`, `/rooms`, `/rooms/:id`, `/rooms/new`, `/profile`, `/admin`. Run `VITE_DEMO_MODE=true npm run dev -w client` to skip login and get a menu that jumps between them (no API needed).
+
+**Migrations:** after changing `schema.prisma`, run `npm run db:migrate -w server -- --name <change>` and commit the generated folder under `server/prisma/migrations/`.
 
 | #   | Stage                    | Scope                                                                                                                                                                                                                                  | Concepts to learn                                                           |
 | --- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |

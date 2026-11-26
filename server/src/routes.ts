@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { healthRouter } from './modules/health/health.routes.js';
+import { authRouter } from './modules/auth/auth.routes.js';
 
 /**
  * All API routes are mounted under /api.
@@ -9,6 +10,6 @@ import { healthRouter } from './modules/health/health.routes.js';
 export const apiRouter = Router();
 
 apiRouter.use('/health', healthRouter);
-// Stage 1: apiRouter.use('/auth', authRouter);
+apiRouter.use('/auth', authRouter);
 // Stage 2: apiRouter.use('/profiles', profileRouter);
 // Stage 3: apiRouter.use('/listings', listingRouter);
