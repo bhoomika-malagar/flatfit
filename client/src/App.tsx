@@ -6,7 +6,7 @@ import { OnboardingPage } from './pages/OnboardingPage';
 import { DiscoverPage } from './pages/DiscoverPage';
 import { MatchesPage } from './pages/MatchesPage';
 import { ChatPage } from './pages/ChatPage';
-import { NewRoomPage, RoomDetailPage, RoomsPage } from './pages/RoomsPages';
+import { EditRoomPage, NewRoomPage, RoomDetailPage, RoomsPage } from './pages/RoomsPages';
 import { ProfilePage } from './pages/ProfilePage';
 import { AdminPage } from './pages/AdminPage';
 import { ScreenSwitcher } from './components/dev/ScreenSwitcher';
@@ -39,6 +39,7 @@ export function App() {
           <Route path="/rooms" element={<RoomsPage />} />
           <Route path="/rooms/new" element={<NewRoomPage />} />
           <Route path="/rooms/:id" element={<RoomDetailPage />} />
+          <Route path="/rooms/:id/edit" element={<EditRoomPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           {/* Stage 6 adds an admin-only role check */}
           <Route path="/admin" element={<AdminPage />} />

@@ -41,6 +41,7 @@ model User {
 
   refreshTokens RefreshToken[]
   profile       Profile?
+  listings      Listing[]
 
   @@map("users")
 }
@@ -162,4 +163,51 @@ model Profile {
 
   @@index([city])
   @@map("profiles")
+}
+
+// ─────────────── Stage 3: room listings ───────────────
+
+enum ListingType {
+  HAVE_ROOM // "I have a room to fill"
+  NEED_ROOM // "We're looking for a place together"
+}
+
+enum Furnishing {
+  FURNISHED
+  SEMI_FURNISHED
+  UNFURNISHED
+}
+
+enum ListingStatus {
+  ACTIVE
+  FILLED
+  ARCHIVED
+}
+
+model Listing {
+  id            String        @id @default(uuid())
+  ownerId       String
+  type          ListingType   @default(HAVE_ROOM)
+  title         String
+  description   String
+  city          String
+  locality      String
+  rent          Int // rupees per month for this room/share
+  deposit       Int           @default(0)
+  bhk           String // "1RK", "1BHK", "2BHK", "3BHK"
+  furnishing    Furnishing
+  amenities     String[]      @default([])
+  availableFrom DateTime
+  status        ListingStatus @default(ACTIVE)
+  isBoosted     Boolean       @default(false) // paid "featured" placement (Stage 7)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  /// Composite index matching the most common search:
+  /// WHERE city = ? AND status = 'ACTIVE' AND rent <= ?
+  @@index([city, status, rent])
+  @@index([ownerId])
+  @@map("listings")
 }

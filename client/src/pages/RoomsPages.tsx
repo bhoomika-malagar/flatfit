@@ -1,36 +1,61 @@
-import { useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 import { AppShell } from '@/components/app/AppShell';
-import { Avatar, Chip, PageTitle, RoomArt, ScoreBreakdown } from '@/components/app/bits';
+import { Avatar, Chip, PageTitle, RoomArt } from '@/components/app/bits';
 import { buttonClasses } from '@/components/ui/buttonClasses';
-import { getPerson, listings, rupees } from '@/mocks/data';
 import { Field } from '@/components/ui/Field';
-import { NotFoundPage } from './NotFoundPage';
+import { ApiRequestError } from '@/lib/api';
+import { colorFor, formatDate, rupees } from '@/lib/profile';
+import { AMENITIES, BHKS, FURNISHING_LABEL, type Listing, type ListingInput } from '@/lib/listings';
+import { useAuthStore } from '@/store/auth';
+import { useMyProfile } from '@/hooks/useProfile';
+import {
+  useCreateListing,
+  useDeleteListing,
+  useListing,
+  useListings,
+  useMyListings,
+  useUpdateListing,
+  type ListingFilters,
+} from '@/hooks/useListings';
 
-type Sort = 'fit' | 'rent-asc' | 'rent-desc';
+/* ─────────────────────────── Browse ─────────────────────────── */
 
-/** Browse rooms. Stage 3: GET /api/listings?city=&maxRent=&type=&sort=&page= */
+/**
+ * Filters live in the URL (?maxRent=10000&page=2), not just in React state.
+ * That makes searches shareable and keeps them when you press Back.
+ */
 export function RoomsPage() {
-  const [type, setType] = useState<'ALL' | 'HAVE_ROOM' | 'NEED_ROOM'>('ALL');
-  const [maxRent, setMaxRent] = useState(12000);
-  const [sort, setSort] = useState<Sort>('fit');
+  const [params, setParams] = useSearchParams();
+  const { data: profile } = useMyProfile();
+  const tab = params.get('tab') === 'mine' ? 'mine' : 'all';
 
-  const results = useMemo(() => {
-    const filtered = listings.filter(
-      (l) => (type === 'ALL' || l.type === type) && l.rent <= maxRent,
-    );
-    return filtered.sort((a, b) => {
-      if (sort === 'rent-asc') return a.rent - b.rent;
-      if (sort === 'rent-desc') return b.rent - a.rent;
-      return (getPerson(b.ownerId)?.score ?? 0) - (getPerson(a.ownerId)?.score ?? 0);
-    });
-  }, [type, maxRent, sort]);
+  const filters: ListingFilters = {
+    city: profile?.city,
+    type: (params.get('type') as ListingFilters['type']) || undefined,
+    bhk: params.get('bhk') || undefined,
+    maxRent: params.get('maxRent') ? Number(params.get('maxRent')) : undefined,
+    sort: (params.get('sort') as ListingFilters['sort']) || 'newest',
+    page: Number(params.get('page') || 1),
+  };
+
+  /** Change one filter and go back to page 1 */
+  function setFilter(key: string, value: string | undefined) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    if (key !== 'page') next.delete('page');
+    setParams(next, { replace: true });
+  }
 
   return (
     <AppShell wide>
       <PageTitle
-        title="Rooms in Hubli"
-        sub="Every room shows how well you'd fit with the person living there."
+        title={`Rooms${profile ? ` in ${profile.city}` : ''}`}
+        sub="Rooms available, and people looking for someone to rent with."
         action={
           <Link to="/rooms/new" className={buttonClasses('primary')}>
             Post a room
@@ -38,119 +63,275 @@ export function RoomsPage() {
         }
       />
 
-      <div className="mt-8 flex flex-wrap items-center gap-3 rounded-[20px] border-2 border-ink bg-white p-4">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Listing type">
-          {(
-            [
-              ['ALL', 'Everything'],
-              ['HAVE_ROOM', 'Rooms available'],
-              ['NEED_ROOM', 'People looking together'],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              onClick={() => setType(value)}
-              aria-pressed={type === value}
-              className={`rounded-pill border-2 border-ink px-4 py-1.5 text-sm font-semibold ${
-                type === value ? 'bg-butter' : 'bg-white hover:bg-paper'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        <label className="ml-auto flex items-center gap-3 text-sm font-semibold">
-          Up to {rupees(maxRent)}
-          <input
-            type="range"
-            min={5000}
-            max={15000}
-            step={500}
-            value={maxRent}
-            onChange={(e) => setMaxRent(Number(e.target.value))}
-            className="w-36 accent-tomato"
-          />
-        </label>
-
-        <label className="flex items-center gap-2 text-sm font-semibold">
-          Sort
-          <select
-            value={sort}
-            onChange={(e) => setSort(e.target.value as Sort)}
-            className="rounded-xl border-2 border-ink bg-white px-3 py-1.5"
+      <div className="mt-8 flex gap-2" role="tablist">
+        {(
+          [
+            ['all', 'All rooms'],
+            ['mine', 'My listings'],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            role="tab"
+            aria-selected={tab === value}
+            onClick={() => setFilter('tab', value === 'mine' ? 'mine' : undefined)}
+            className={`rounded-pill border-2 border-ink px-5 py-2 text-sm font-semibold ${
+              tab === value ? 'bg-ink text-paper' : 'bg-white hover:bg-paper'
+            }`}
           >
-            <option value="fit">Best fit first</option>
-            <option value="rent-asc">Rent: low to high</option>
-            <option value="rent-desc">Rent: high to low</option>
-          </select>
-        </label>
+            {label}
+          </button>
+        ))}
       </div>
 
-      <p className="mt-6 text-sm text-ink-soft" aria-live="polite">
-        {results.length} {results.length === 1 ? 'result' : 'results'}
-      </p>
-
-      {results.length === 0 ? (
-        <div className="mt-4 rounded-[24px] border-[3px] border-dashed border-ink/40 px-8 py-14 text-center">
-          <p className="font-display text-2xl">Nothing under {rupees(maxRent)} yet</p>
-          <p className="mt-2 text-ink-soft">Raise your rent limit or show both listing types.</p>
-        </div>
+      {tab === 'mine' ? (
+        <MyListings />
       ) : (
-        <ul className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {results.map((l) => {
-            const owner = getPerson(l.ownerId)!;
-            return (
-              <li key={l.id}>
-                <Link
-                  to={`/rooms/${l.id}`}
-                  className="group block overflow-hidden rounded-[24px] border-2 border-ink bg-white transition-transform hover:-translate-y-1"
+        <>
+          <div className="mt-5 flex flex-wrap items-center gap-3 rounded-[20px] border-2 border-ink bg-white p-4">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Listing type">
+              {(
+                [
+                  [undefined, 'Everything'],
+                  ['HAVE_ROOM', 'Rooms available'],
+                  ['NEED_ROOM', 'People looking together'],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={label}
+                  onClick={() => setFilter('type', value)}
+                  aria-pressed={filters.type === value}
+                  className={`rounded-pill border-2 border-ink px-4 py-1.5 text-sm font-semibold ${
+                    filters.type === value ? 'bg-butter' : 'bg-white hover:bg-paper'
+                  }`}
                 >
-                  <div className="relative border-b-2 border-ink">
-                    <RoomArt color={l.color} className="aspect-[16/10] w-full" />
-                    {l.boosted && (
-                      <span className="absolute top-3 left-3 rounded-md border-2 border-ink bg-butter px-2 py-0.5 text-xs font-bold">
-                        Featured
-                      </span>
-                    )}
-                    <span className="absolute right-3 bottom-3 rounded-pill border-2 border-ink bg-white px-3 py-1 text-sm font-bold">
-                      {owner.score}% fit
-                    </span>
-                  </div>
-                  <div className="p-5">
-                    <p className="font-display text-2xl">
-                      {rupees(l.rent)}
-                      <span className="text-base text-ink-soft"> / month</span>
-                    </p>
-                    <h2 className="mt-1 font-semibold leading-snug group-hover:underline">
-                      {l.title}
-                    </h2>
-                    <p className="mt-1 text-sm text-ink-soft">
-                      {l.bhk}, {l.furnishing.toLowerCase()}, from {l.availableFrom}
-                    </p>
-                    <div className="mt-4 flex items-center gap-2 text-sm">
-                      <Avatar name={owner.name} color={owner.color} size={28} />
-                      {l.type === 'HAVE_ROOM'
-                        ? `${owner.name} lives here`
-                        : `Posted by ${owner.name}`}
-                    </div>
-                  </div>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <label className="ml-auto flex items-center gap-2 text-sm font-semibold">
+              Max rent
+              <select
+                value={filters.maxRent ?? ''}
+                onChange={(e) => setFilter('maxRent', e.target.value || undefined)}
+                className="rounded-xl border-2 border-ink bg-white px-3 py-1.5"
+              >
+                <option value="">Any</option>
+                {[6000, 8000, 10000, 12000, 15000].map((n) => (
+                  <option key={n} value={n}>
+                    {rupees(n)}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="flex items-center gap-2 text-sm font-semibold">
+              Flat
+              <select
+                value={filters.bhk ?? ''}
+                onChange={(e) => setFilter('bhk', e.target.value || undefined)}
+                className="rounded-xl border-2 border-ink bg-white px-3 py-1.5"
+              >
+                <option value="">Any</option>
+                {BHKS.map((b) => (
+                  <option key={b}>{b}</option>
+                ))}
+              </select>
+            </label>
+
+            <label className="flex items-center gap-2 text-sm font-semibold">
+              Sort
+              <select
+                value={filters.sort}
+                onChange={(e) => setFilter('sort', e.target.value)}
+                className="rounded-xl border-2 border-ink bg-white px-3 py-1.5"
+              >
+                <option value="newest">Newest first</option>
+                <option value="rent_asc">Rent: low to high</option>
+                <option value="rent_desc">Rent: high to low</option>
+              </select>
+            </label>
+          </div>
+
+          <SearchResults filters={filters} onPage={(p) => setFilter('page', String(p))} />
+        </>
       )}
     </AppShell>
   );
 }
 
-/** Stage 3: GET /api/listings/:id */
+function SearchResults({
+  filters,
+  onPage,
+}: {
+  filters: ListingFilters;
+  onPage: (p: number) => void;
+}) {
+  const { data, isPending, isError, isPlaceholderData } = useListings(filters);
+
+  if (isPending) return <p className="mt-8 text-ink-soft">Loading rooms…</p>;
+  if (isError) return <p className="mt-8">Couldn't load rooms. Refresh to try again.</p>;
+
+  return (
+    <>
+      <p className="mt-6 text-sm text-ink-soft" aria-live="polite">
+        {data.total} {data.total === 1 ? 'result' : 'results'}
+      </p>
+
+      {data.items.length === 0 ? (
+        <EmptyBox
+          title="No rooms match yet"
+          body="Try a higher rent limit or show both listing types. New rooms are posted every day."
+        />
+      ) : (
+        <ul
+          className={`mt-4 grid gap-6 transition-opacity sm:grid-cols-2 lg:grid-cols-3 ${
+            isPlaceholderData ? 'opacity-60' : ''
+          }`}
+        >
+          {data.items.map((l) => (
+            <li key={l.id}>
+              <ListingCard listing={l} />
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {data.totalPages > 1 && (
+        <nav className="mt-10 flex items-center justify-center gap-3" aria-label="Pages">
+          <button
+            disabled={data.page <= 1}
+            onClick={() => onPage(data.page - 1)}
+            className={buttonClasses('outline', 'px-5 py-2')}
+          >
+            Previous
+          </button>
+          <span className="text-sm font-semibold tabular-nums">
+            Page {data.page} of {data.totalPages}
+          </span>
+          <button
+            disabled={data.page >= data.totalPages}
+            onClick={() => onPage(data.page + 1)}
+            className={buttonClasses('outline', 'px-5 py-2')}
+          >
+            Next
+          </button>
+        </nav>
+      )}
+    </>
+  );
+}
+
+function MyListings() {
+  const { data, isPending } = useMyListings();
+  if (isPending) return <p className="mt-8 text-ink-soft">Loading your listings…</p>;
+  if (!data?.length)
+    return (
+      <EmptyBox
+        title="You haven't posted a room"
+        body="Have a spare room or looking for someone to rent with? Post it here."
+        action={
+          <Link to="/rooms/new" className={buttonClasses('primary', 'mt-6')}>
+            Post a room
+          </Link>
+        }
+      />
+    );
+  return (
+    <ul className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      {data.map((l) => (
+        <li key={l.id}>
+          <ListingCard listing={l} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ListingCard({ listing: l }: { listing: Listing }) {
+  return (
+    <Link
+      to={`/rooms/${l.id}`}
+      className="group block overflow-hidden rounded-[24px] border-2 border-ink bg-white transition-transform hover:-translate-y-1"
+    >
+      <div className="relative border-b-2 border-ink">
+        <RoomArt color={colorFor(l.id)} className="aspect-[16/10] w-full" />
+        {l.isBoosted && (
+          <span className="absolute top-3 left-3 rounded-md border-2 border-ink bg-butter px-2 py-0.5 text-xs font-bold">
+            Featured
+          </span>
+        )}
+        {l.status !== 'ACTIVE' && (
+          <span className="absolute top-3 right-3 rounded-md border-2 border-ink bg-paper-deep px-2 py-0.5 text-xs font-bold">
+            {l.status === 'FILLED' ? 'Filled' : 'Archived'}
+          </span>
+        )}
+        {l.fit != null && (
+          <span className="absolute right-3 bottom-3 rounded-pill border-2 border-ink bg-white px-3 py-1 text-sm font-bold">
+            {l.fit}% fit
+          </span>
+        )}
+      </div>
+      <div className="p-5">
+        <p className="font-display text-2xl">
+          {rupees(l.rent)}
+          <span className="text-base text-ink-soft"> / month</span>
+        </p>
+        <h2 className="mt-1 leading-snug font-semibold group-hover:underline">{l.title}</h2>
+        <p className="mt-1 text-sm text-ink-soft">
+          {l.bhk}, {FURNISHING_LABEL[l.furnishing].toLowerCase()}, {l.locality}
+        </p>
+        <div className="mt-4 flex items-center gap-2 text-sm">
+          <Avatar name={l.owner.name} color={colorFor(l.owner.id)} size={28} />
+          {l.type === 'HAVE_ROOM' ? `${l.owner.name} lives here` : `Posted by ${l.owner.name}`}
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+function EmptyBox({
+  title,
+  body,
+  action,
+}: {
+  title: string;
+  body: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="mt-6 rounded-[24px] border-[3px] border-dashed border-ink/40 px-8 py-14 text-center">
+      <p className="font-display text-2xl">{title}</p>
+      <p className="mx-auto mt-2 max-w-[44ch] text-ink-soft">{body}</p>
+      {action}
+    </div>
+  );
+}
+
+/* ─────────────────────────── Detail ─────────────────────────── */
+
 export function RoomDetailPage() {
   const { id } = useParams();
-  const listing = listings.find((l) => l.id === id);
-  if (!listing) return <NotFoundPage />;
-  const owner = getPerson(listing.ownerId)!;
+  const navigate = useNavigate();
+  const me = useAuthStore((s) => s.user)!;
+  const { data: l, isPending, isError } = useListing(id);
+  const update = useUpdateListing(id ?? '');
+  const del = useDeleteListing();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  if (isPending) return <AppShell>Loading…</AppShell>;
+  if (isError || !l)
+    return (
+      <AppShell>
+        <EmptyBox
+          title="This room isn't listed anymore"
+          body="It may have been filled or removed."
+        />
+      </AppShell>
+    );
+
+  const isOwner = l.ownerId === me.id;
 
   return (
     <AppShell wide>
@@ -161,22 +342,23 @@ export function RoomDetailPage() {
       <div className="mt-5 grid gap-10 lg:grid-cols-[1.4fr_1fr]">
         <div>
           <div className="overflow-hidden rounded-[28px] border-2 border-ink">
-            <RoomArt color={listing.color} className="aspect-[16/9] w-full" />
+            <RoomArt color={colorFor(l.id)} className="aspect-[16/9] w-full" />
           </div>
 
           <h1 className="mt-8 font-display text-[clamp(30px,4vw,44px)] leading-[1.08]">
-            {listing.title}
+            {l.title}
           </h1>
           <p className="mt-2 text-ink-soft">
-            {listing.locality}, {listing.city}
+            {l.locality}, {l.city}
+            {l.status !== 'ACTIVE' && ` (${l.status === 'FILLED' ? 'filled' : 'archived'})`}
           </p>
 
           <dl className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-[20px] border-2 border-ink bg-ink sm:grid-cols-4">
             {[
-              ['Rent', rupees(listing.rent)],
-              ['Deposit', listing.deposit ? rupees(listing.deposit) : 'None'],
-              ['Flat', listing.bhk],
-              ['Available', listing.availableFrom],
+              ['Rent', rupees(l.rent)],
+              ['Deposit', l.deposit ? rupees(l.deposit) : 'None'],
+              ['Flat', l.bhk],
+              ['Available', formatDate(l.availableFrom)],
             ].map(([k, v]) => (
               <div key={k} className="bg-white p-4">
                 <dt className="text-sm text-ink-soft">{k}</dt>
@@ -186,12 +368,12 @@ export function RoomDetailPage() {
           </dl>
 
           <h2 className="mt-10 font-display text-2xl">About the room</h2>
-          <p className="mt-3 max-w-[65ch] leading-relaxed">{listing.description}</p>
+          <p className="mt-3 max-w-[65ch] leading-relaxed whitespace-pre-line">{l.description}</p>
 
           <h2 className="mt-10 font-display text-2xl">What's included</h2>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Chip tone="solid">{listing.furnishing}</Chip>
-            {listing.amenities.map((a) => (
+            <Chip tone="solid">{FURNISHING_LABEL[l.furnishing]}</Chip>
+            {l.amenities.map((a) => (
               <Chip key={a}>{a}</Chip>
             ))}
           </div>
@@ -200,27 +382,78 @@ export function RoomDetailPage() {
         <aside className="h-fit space-y-5 lg:sticky lg:top-24">
           <div className="rounded-[24px] border-2 border-ink bg-white p-6">
             <div className="flex items-center gap-4">
-              <Avatar name={owner.name} color={owner.color} size={60} verified={owner.verified} />
+              <Avatar
+                name={l.owner.name}
+                color={colorFor(l.owner.id)}
+                size={60}
+                verified={l.owner.isVerified}
+              />
               <div className="flex-1">
                 <p className="font-display text-2xl">
-                  {owner.name}, {owner.age}
+                  {l.owner.name}
+                  {l.owner.profile && `, ${l.owner.profile.age}`}
                 </p>
-                <p className="text-sm text-ink-soft">{owner.occupation}</p>
+                <p className="text-sm text-ink-soft">{l.owner.profile?.occupation}</p>
               </div>
-              <p className="font-display text-[40px] leading-none">
-                {owner.score}
-                <span className="text-xl">%</span>
-              </p>
+              {l.fit != null && (
+                <p className="font-display text-[40px] leading-none">
+                  {l.fit}
+                  <span className="text-xl">%</span>
+                </p>
+              )}
             </div>
-            <div className="mt-6 border-t-2 border-dashed border-ink/25 pt-5">
-              <ScoreBreakdown lines={owner.breakdown} compact />
-            </div>
-            <Link to="/chat/c1" className={buttonClasses('primary', 'mt-6 w-full')}>
-              Message {owner.name}
-            </Link>
-            <button className={buttonClasses('ghost', 'mt-1 w-full text-sm')}>
-              Report this listing
-            </button>
+
+            {isOwner ? (
+              <div className="mt-6 space-y-2">
+                <p className="text-sm font-semibold">This is your listing</p>
+                <Link to={`/rooms/${l.id}/edit`} className={buttonClasses('primary', 'w-full')}>
+                  Edit listing
+                </Link>
+                <button
+                  onClick={() =>
+                    update.mutate({ status: l.status === 'ACTIVE' ? 'FILLED' : 'ACTIVE' })
+                  }
+                  disabled={update.isPending}
+                  className={buttonClasses('outline', 'w-full')}
+                >
+                  {l.status === 'ACTIVE' ? 'Mark as filled' : 'Make it active again'}
+                </button>
+                {confirmDelete ? (
+                  <div className="rounded-xl border-2 border-tomato p-3 text-sm">
+                    <p>Delete this listing for good?</p>
+                    <div className="mt-2 flex gap-2">
+                      <button
+                        onClick={() =>
+                          del.mutate(l.id, {
+                            onSuccess: () => navigate('/rooms?tab=mine', { replace: true }),
+                          })
+                        }
+                        className="rounded-pill border-2 border-ink bg-tomato-deep px-4 py-1.5 font-semibold text-paper"
+                      >
+                        {del.isPending ? 'Deleting…' : 'Delete'}
+                      </button>
+                      <button
+                        onClick={() => setConfirmDelete(false)}
+                        className={buttonClasses('ghost', 'px-3 py-1.5')}
+                      >
+                        Keep it
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => setConfirmDelete(true)}
+                    className={buttonClasses('ghost', 'w-full text-tomato-deep')}
+                  >
+                    Delete listing
+                  </button>
+                )}
+              </div>
+            ) : (
+              <Link to="/matches" className={buttonClasses('primary', 'mt-6 w-full')}>
+                Like {l.owner.name} on Discover to chat
+              </Link>
+            )}
           </div>
 
           <div className="rounded-[20px] border-2 border-ink bg-sky/50 p-5 text-sm leading-relaxed">
@@ -236,85 +469,198 @@ export function RoomDetailPage() {
   );
 }
 
-/** Stage 3: POST /api/listings (and PATCH for edit) */
+/* ─────────────────────────── Create / edit ─────────────────────────── */
+
+const listingFormSchema = z.object({
+  type: z.enum(['HAVE_ROOM', 'NEED_ROOM']),
+  title: z.string().trim().min(8, 'Give the room a clear title (8+ characters)'),
+  description: z.string().trim().min(20, 'Describe the room in at least 20 characters'),
+  locality: z.string().trim().min(2, 'Which area is it in?'),
+  rent: z
+    .string()
+    .regex(/^\d+$/, 'Enter the rent in rupees')
+    .refine((v) => Number(v) >= 1000, 'Rent looks too low'),
+  deposit: z.string().regex(/^\d*$/, 'Enter a number'),
+  bhk: z.enum(['1RK', '1BHK', '2BHK', '3BHK', '4BHK']),
+  furnishing: z.enum(['FURNISHED', 'SEMI_FURNISHED', 'UNFURNISHED']),
+  availableFrom: z.string().min(1, 'Pick a date'),
+});
+type ListingFormValues = z.infer<typeof listingFormSchema>;
+
 export function NewRoomPage() {
   const navigate = useNavigate();
-  const amenities = [
-    'Wi-Fi',
-    'Washing machine',
-    'Fridge',
-    'Geyser',
-    'Balcony',
-    'Lift',
-    'Power backup',
-    'Parking',
-  ];
-  const [picked, setPicked] = useState<string[]>(['Wi-Fi']);
+  const { data: profile } = useMyProfile();
+  const create = useCreateListing();
+  return (
+    <ListingForm
+      title="Post a room"
+      submitLabel="Publish room"
+      city={profile?.city ?? 'Hubli'}
+      onSubmit={async (input) => {
+        const listing = await create.mutateAsync(input);
+        navigate(`/rooms/${listing.id}`, { replace: true });
+      }}
+    />
+  );
+}
+
+export function EditRoomPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { data: listing, isPending } = useListing(id);
+  const update = useUpdateListing(id ?? '');
+  if (isPending || !listing) return <AppShell>Loading…</AppShell>;
+  return (
+    <ListingForm
+      title="Edit listing"
+      submitLabel="Save changes"
+      city={listing.city}
+      initial={listing}
+      onSubmit={async (input) => {
+        await update.mutateAsync(input);
+        navigate(`/rooms/${listing.id}`, { replace: true });
+      }}
+    />
+  );
+}
+
+/** One form for both create (POST) and edit (PATCH). */
+function ListingForm({
+  title,
+  submitLabel,
+  city,
+  initial,
+  onSubmit,
+}: {
+  title: string;
+  submitLabel: string;
+  city: string;
+  initial?: Listing;
+  onSubmit: (input: ListingInput) => Promise<void>;
+}) {
+  const [amenities, setAmenities] = useState<string[]>(initial?.amenities ?? ['Wi-Fi']);
+  const {
+    register,
+    handleSubmit,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm<ListingFormValues>({
+    resolver: zodResolver(listingFormSchema),
+    defaultValues: {
+      type: initial?.type ?? 'HAVE_ROOM',
+      title: initial?.title ?? '',
+      description: initial?.description ?? '',
+      locality: initial?.locality ?? '',
+      rent: initial ? String(initial.rent) : '',
+      deposit: initial ? String(initial.deposit) : '',
+      bhk: initial?.bhk ?? '2BHK',
+      furnishing: initial?.furnishing ?? 'SEMI_FURNISHED',
+      availableFrom: initial?.availableFrom.slice(0, 10) ?? '',
+    },
+  });
+
+  const submit = handleSubmit(async (v) => {
+    try {
+      await onSubmit({
+        ...v,
+        city,
+        rent: Number(v.rent),
+        deposit: Number(v.deposit || 0),
+        amenities,
+      });
+    } catch (err) {
+      if (err instanceof ApiRequestError && err.details) {
+        for (const [field, msgs] of Object.entries(err.details)) {
+          setError(field as keyof ListingFormValues, { message: msgs[0] });
+        }
+      } else setError('root', { message: err instanceof Error ? err.message : 'Could not save' });
+    }
+  });
+
+  const select = 'w-full rounded-xl border-2 border-ink bg-white px-4 py-3';
 
   return (
     <AppShell>
       <div className="mx-auto max-w-2xl">
         <PageTitle
-          title="Post a room"
-          sub="People see this alongside how well they'd fit with you."
+          title={title}
+          sub={`Listed in ${city}. People see it next to how well they'd fit with you.`}
         />
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            navigate('/rooms/l1');
-          }}
-          className="mt-10 space-y-8"
-        >
+        <form onSubmit={submit} className="mt-10 space-y-8" noValidate>
+          {errors.root && (
+            <p
+              role="alert"
+              className="rounded-xl border-2 border-tomato bg-tomato/10 px-4 py-3 text-sm font-semibold"
+            >
+              {errors.root.message}
+            </p>
+          )}
+
           <section className="space-y-5 rounded-[24px] border-2 border-ink bg-white p-6">
             <h2 className="font-display text-2xl">The basics</h2>
+            <div>
+              <label htmlFor="type" className="mb-1.5 block text-sm font-semibold">
+                What are you posting?
+              </label>
+              <select id="type" className={select} {...register('type')}>
+                <option value="HAVE_ROOM">I have a room to fill</option>
+                <option value="NEED_ROOM">We're looking for a place together</option>
+              </select>
+            </div>
             <Field
               label="Title"
-              name="title"
               placeholder="Sunny room in a 2BHK near Vidyanagar circle"
+              error={errors.title?.message}
+              {...register('title')}
             />
             <div className="grid gap-5 sm:grid-cols-2">
-              <Field label="Locality" name="locality" placeholder="Vidyanagar" />
+              <Field
+                label="Locality"
+                placeholder="Vidyanagar"
+                error={errors.locality?.message}
+                {...register('locality')}
+              />
               <div>
                 <label htmlFor="bhk" className="mb-1.5 block text-sm font-semibold">
                   Flat type
                 </label>
-                <select
-                  id="bhk"
-                  className="w-full rounded-xl border-2 border-ink bg-white px-4 py-3"
-                >
-                  <option>1RK</option>
-                  <option>1BHK</option>
-                  <option>2BHK</option>
-                  <option>3BHK</option>
+                <select id="bhk" className={select} {...register('bhk')}>
+                  {BHKS.map((b) => (
+                    <option key={b}>{b}</option>
+                  ))}
                 </select>
               </div>
               <Field
                 label="Rent per month (₹)"
-                name="rent"
-                type="number"
                 inputMode="numeric"
                 placeholder="9500"
+                error={errors.rent?.message}
+                {...register('rent')}
               />
               <Field
                 label="Deposit (₹)"
-                name="deposit"
-                type="number"
                 inputMode="numeric"
                 placeholder="30000"
+                error={errors.deposit?.message}
+                {...register('deposit')}
               />
-              <Field label="Available from" name="availableFrom" type="date" />
+              <Field
+                label="Available from"
+                type="date"
+                error={errors.availableFrom?.message}
+                {...register('availableFrom')}
+              />
               <div>
                 <label htmlFor="furnishing" className="mb-1.5 block text-sm font-semibold">
                   Furnishing
                 </label>
-                <select
-                  id="furnishing"
-                  className="w-full rounded-xl border-2 border-ink bg-white px-4 py-3"
-                >
-                  <option>Furnished</option>
-                  <option>Semi-furnished</option>
-                  <option>Unfurnished</option>
+                <select id="furnishing" className={select} {...register('furnishing')}>
+                  {Object.entries(FURNISHING_LABEL).map(([v, label]) => (
+                    <option key={v} value={v}>
+                      {label}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
@@ -323,14 +669,14 @@ export function NewRoomPage() {
           <section className="space-y-5 rounded-[24px] border-2 border-ink bg-white p-6">
             <h2 className="font-display text-2xl">What's included</h2>
             <div className="flex flex-wrap gap-2">
-              {amenities.map((a) => {
-                const on = picked.includes(a);
+              {AMENITIES.map((a) => {
+                const on = amenities.includes(a);
                 return (
                   <button
                     type="button"
                     key={a}
                     aria-pressed={on}
-                    onClick={() => setPicked((p) => (on ? p.filter((x) => x !== a) : [...p, a]))}
+                    onClick={() => setAmenities((p) => (on ? p.filter((x) => x !== a) : [...p, a]))}
                     className={`rounded-pill border-2 border-ink px-4 py-1.5 text-sm font-semibold ${
                       on ? 'bg-mint' : 'bg-white hover:bg-paper'
                     }`}
@@ -348,25 +694,23 @@ export function NewRoomPage() {
               <textarea
                 id="description"
                 rows={5}
-                className="w-full rounded-xl border-2 border-ink bg-white px-4 py-3"
+                className={`${select} ${errors.description ? 'border-tomato' : ''}`}
                 placeholder="Light, storage, distance to the bus stand, who else lives here…"
+                {...register('description')}
               />
+              {errors.description && (
+                <p className="mt-1.5 text-sm text-tomato-deep">{errors.description.message}</p>
+              )}
             </div>
-          </section>
-
-          <section className="rounded-[24px] border-[3px] border-dashed border-ink/40 p-8 text-center">
-            <p className="font-display text-xl">Add photos</p>
-            <p className="mt-1 text-sm text-ink-soft">Up to 8 photos, JPG or PNG, 5 MB each</p>
-            <button type="button" className={buttonClasses('outline', 'mt-4')}>
-              Choose photos
-            </button>
           </section>
 
           <div className="flex items-center justify-end gap-3">
             <Link to="/rooms" className={buttonClasses('ghost')}>
               Cancel
             </Link>
-            <button className={buttonClasses('primary')}>Publish room</button>
+            <button disabled={isSubmitting} className={buttonClasses('primary')}>
+              {isSubmitting ? 'Saving…' : submitLabel}
+            </button>
           </div>
         </form>
       </div>

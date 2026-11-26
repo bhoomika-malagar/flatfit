@@ -18,7 +18,7 @@ FlatFit is a flatmate-matching platform for Indian cities. Most rental apps matc
 - [x] Stage 0: Foundation (monorepo, API skeleton, database, design system, CI)
 - [x] Stage 1: Authentication (JWT + rotating refresh tokens, bcrypt, protected routes)
 - [x] Stage 2: Profile and lifestyle quiz
-- [ ] Stage 3: Listings
+- [x] Stage 3: Listings (full CRUD, search, pagination, ownership checks)
 - [ ] Stage 4: Matching engine and swipe deck
 - [ ] Stage 5: Real-time chat and meet-ups
 - [ ] Stage 6: Trust and safety, admin

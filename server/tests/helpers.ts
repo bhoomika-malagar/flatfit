@@ -7,7 +7,7 @@ export const app = createApp();
 /** Wipe all data between tests so each test starts from a clean database. */
 export async function resetDb() {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE "refresh_tokens", "users" RESTART IDENTITY CASCADE',
+    'TRUNCATE TABLE "listings", "profiles", "refresh_tokens", "users" RESTART IDENTITY CASCADE',
   );
 }
 
@@ -46,6 +46,21 @@ export const sampleProfile = {
   cleaning: 'CHART',
   guests: 1,
   pets: 'OK',
+};
+
+export const sampleListing = {
+  type: 'HAVE_ROOM',
+  title: 'Sunny room in a 2BHK near Vidyanagar',
+  description:
+    'Second bedroom with its own balcony and morning light. Ten minutes to the bus stand.',
+  city: 'Hubli',
+  locality: 'Vidyanagar',
+  rent: 9500,
+  deposit: 30000,
+  bhk: '2BHK',
+  furnishing: 'SEMI_FURNISHED',
+  amenities: ['Wi-Fi', 'Balcony'],
+  availableFrom: '2027-01-01',
 };
 
 export function auth(token: string) {
