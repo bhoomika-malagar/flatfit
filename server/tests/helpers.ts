@@ -7,7 +7,7 @@ export const app = createApp();
 /** Wipe all data between tests so each test starts from a clean database. */
 export async function resetDb() {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE "listings", "profiles", "refresh_tokens", "users" RESTART IDENTITY CASCADE',
+    'TRUNCATE TABLE "matches", "swipes", "listings", "profiles", "refresh_tokens", "users" RESTART IDENTITY CASCADE',
   );
 }
 

@@ -19,7 +19,7 @@ FlatFit is a flatmate-matching platform for Indian cities. Most rental apps matc
 - [x] Stage 1: Authentication (JWT + rotating refresh tokens, bcrypt, protected routes)
 - [x] Stage 2: Profile and lifestyle quiz
 - [x] Stage 3: Listings (full CRUD, search, pagination, ownership checks)
-- [ ] Stage 4: Matching engine and swipe deck
+- [x] Stage 4: Matching engine and swipe deck (explainable scoring, mutual likes, race-safe matches)
 - [ ] Stage 5: Real-time chat and meet-ups
 - [ ] Stage 6: Trust and safety, admin
 - [ ] Stage 7: Payments, polish, deployment
@@ -35,10 +35,13 @@ npm install                          # installs client + server, generates the P
 cp server/.env.example server/.env   # Windows PowerShell: copy server\.env.example server\.env
 npm run db:up                        # starts Postgres in Docker
 npm run db:migrate -w server         # creates the tables
+npm run db:seed -w server            # demo people and rooms in Hubli
 npm run dev                          # API on :4000, web app on :5173
 ```
 
 Open http://localhost:5173. The footer should say **"API and database online"**.
+
+**Demo login:** `demo@flatfit.demo` / `flatmate123`. Like Riya, Ananya or Meera on Discover for an instant match.
 
 ### Useful scripts
 

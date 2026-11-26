@@ -1,0 +1,167 @@
+import { prisma } from '../../lib/prisma.js';
+import { ApiError } from '../../utils/ApiError.js';
+import { Prisma, type Profile } from '../../generated/prisma/client.js';
+import { toPublicProfile } from '../profiles/profiles.service.js';
+import { computeScore, type ScoreLine } from './score.js';
+
+const DAY = 24 * 60 * 60 * 1000;
+const MOVE_IN_WINDOW_DAYS = 60;
+const withUser = { user: { select: { name: true, isVerified: true, intent: true } } } as const;
+
+async function requireMyProfile(userId: string) {
+  const me = await prisma.profile.findUnique({ where: { userId } });
+  if (!me) throw new ApiError(400, 'PROFILE_REQUIRED', 'Take the lifestyle quiz to see matches');
+  return me;
+}
+
+/**
+ * STEP 1 — HARD FILTERS, done in SQL (Prisma `where`).
+ * Anyone failing these could never live with you, so we don't even score them:
+ * same city, overlapping budgets, both gender preferences respected,
+ * move-in dates within 60 days, no smoking/pet dealbreakers, not already swiped.
+ */
+function hardFilters(me: Profile): Prisma.ProfileWhereInput {
+  const and: Prisma.ProfileWhereInput[] = [
+    { userId: { not: me.userId } },
+    { city: { equals: me.city, mode: 'insensitive' } },
+    // Ranges [a1,a2] and [b1,b2] overlap when a1 <= b2 AND a2 >= b1
+    { budgetMin: { lte: me.budgetMax } },
+    { budgetMax: { gte: me.budgetMin } },
+    {
+      moveInDate: {
+        gte: new Date(me.moveInDate.getTime() - MOVE_IN_WINDOW_DAYS * DAY),
+        lte: new Date(me.moveInDate.getTime() + MOVE_IN_WINDOW_DAYS * DAY),
+      },
+    },
+    // Their preference must accept me…
+    { OR: [{ genderPreference: 'ANY' }, { gender: me.gender }] },
+    // …and haven't been swiped by me yet
+    { user: { swipesReceived: { none: { fromUserId: me.userId } } } },
+  ];
+  // …and my preference must accept them
+  if (me.genderPreference === 'SAME') and.push({ gender: me.gender });
+  // Dealbreakers
+  if (me.smoking === 'NEVER') and.push({ smoking: { not: 'ANYWHERE' } });
+  if (me.smoking === 'ANYWHERE') and.push({ smoking: { not: 'NEVER' } });
+  if (me.pets === 'ALLERGIC') and.push({ pets: { not: 'HAVE' } });
+  if (me.pets === 'HAVE') and.push({ pets: { not: 'ALLERGIC' } });
+  return { AND: and };
+}
+
+/**
+ * STEP 2 — SOFT SCORE, done in TypeScript.
+ * Score everyone who passed the filters, then sort best-first.
+ */
+export async function getCandidates(userId: string, limit = 20) {
+  const me = await requireMyProfile(userId);
+  const pool = await prisma.profile.findMany({
+    where: hardFilters(me),
+    include: withUser,
+    take: 200, // cap the work per request; plenty for one city
+  });
+
+  return pool
+    .map((p) => ({ profile: toPublicProfile(p), ...computeScore(me, p) }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit);
+}
+
+/** Order a pair so (A, B) and (B, A) are stored the same way. */
+const orderPair = (x: string, y: string) => (x < y ? [x, y] : [y, x]) as [string, string];
+
+/**
+ * Like or pass on someone. If they already liked you, it's a match.
+ *
+ * Race condition handled: if both people like each other at the same instant,
+ * each request inserts its swipe FIRST and only then checks for the other's like.
+ * At least one request will see both likes; if both do, the unique (userAId, userBId)
+ * constraint stops a duplicate match and we just return the existing one.
+ */
+export async function swipe(fromUserId: string, toUserId: string, action: 'LIKE' | 'PASS') {
+  if (fromUserId === toUserId) throw ApiError.badRequest("You can't swipe on yourself");
+  const me = await requireMyProfile(fromUserId);
+  const them = await prisma.profile.findUnique({ where: { userId: toUserId }, include: withUser });
+  if (!them) throw ApiError.notFound('That person is no longer on FlatFit');
+
+  try {
+    await prisma.swipe.create({ data: { fromUserId, toUserId, action } });
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+      throw ApiError.conflict('You already decided on this person');
+    }
+    throw err;
+  }
+
+  if (action === 'PASS') return { matched: false as const };
+
+  const likedBack = await prisma.swipe.findUnique({
+    where: { fromUserId_toUserId: { fromUserId: toUserId, toUserId: fromUserId } },
+  });
+  if (likedBack?.action !== 'LIKE') return { matched: false as const };
+
+  const [userAId, userBId] = orderPair(fromUserId, toUserId);
+  const { score, breakdown } = computeScore(me, them);
+  let match;
+  try {
+    match = await prisma.match.create({
+      data: { userAId, userBId, score, breakdown: breakdown as unknown as Prisma.InputJsonValue },
+    });
+  } catch (err) {
+    if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002')) throw err;
+    match = await prisma.match.findUniqueOrThrow({
+      where: { userAId_userBId: { userAId, userBId } },
+    });
+  }
+
+  return {
+    matched: true as const,
+    match: { id: match.id, score: match.score, breakdown, other: toPublicProfile(them) },
+  };
+}
+
+/** All my matches, newest first, each with the OTHER person's profile. */
+export async function listMatches(userId: string) {
+  const include = {
+    userA: { include: { profile: { include: withUser } } },
+    userB: { include: { profile: { include: withUser } } },
+  };
+  const matches = await prisma.match.findMany({
+    where: { OR: [{ userAId: userId }, { userBId: userId }] },
+    include,
+    orderBy: { createdAt: 'desc' },
+  });
+
+  return matches.flatMap((m) => {
+    const other = m.userAId === userId ? m.userB : m.userA;
+    if (!other.profile) return []; // their profile was removed
+    return [
+      {
+        id: m.id,
+        score: m.score,
+        breakdown: m.breakdown as unknown as ScoreLine[],
+        createdAt: m.createdAt,
+        other: toPublicProfile(other.profile),
+      },
+    ];
+  });
+}
+
+/** Unmatch. The swipes stay, so you won't be shown each other again. */
+export async function unmatch(userId: string, matchId: string) {
+  const match = await prisma.match.findUnique({ where: { id: matchId } });
+  if (!match) throw ApiError.notFound('Match not found');
+  if (match.userAId !== userId && match.userBId !== userId) throw ApiError.forbidden();
+  await prisma.match.delete({ where: { id: matchId } });
+}
+
+/** Fit score between the viewer and each listing owner (used on the Rooms pages). */
+export async function fitWithOwners(viewerId: string, ownerIds: string[]) {
+  const ids = [...new Set(ownerIds)].filter((id) => id !== viewerId);
+  const [me, owners] = await Promise.all([
+    prisma.profile.findUnique({ where: { userId: viewerId } }),
+    prisma.profile.findMany({ where: { userId: { in: ids } } }),
+  ]);
+  const fit = new Map<string, number>();
+  if (me) for (const o of owners) fit.set(o.userId, computeScore(me, o).score);
+  return fit;
+}

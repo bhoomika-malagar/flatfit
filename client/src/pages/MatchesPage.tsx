@@ -1,84 +1,134 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { AppShell } from '@/components/app/AppShell';
-import { Avatar, PageTitle } from '@/components/app/bits';
+import { Avatar, PageTitle, ScoreBreakdown } from '@/components/app/bits';
 import { buttonClasses } from '@/components/ui/buttonClasses';
 import { FLATS } from '@/lib/flats';
-import { conversations, people } from '@/mocks/data';
+import { colorFor, formatDate, rupees } from '@/lib/profile';
+import { useMatches, useUnmatch, type Match } from '@/hooks/useMatching';
 
-/** Mutual likes. Stage 4: GET /api/matches */
+/** People who liked you back. GET /api/matches, DELETE /api/matches/:id */
 export function MatchesPage() {
-  const matches = people.filter((p) => ['riya', 'ananya', 'meera'].includes(p.id));
+  const { data: matches, isPending, isError } = useMatches();
 
   return (
     <AppShell>
       <PageTitle
         title="Your matches"
-        sub="People who liked you back. Open a match to see the full breakdown or start a chat."
+        sub="People who liked you back. Open one to see exactly where you fit and what to talk about."
       />
 
-      <ul className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {matches.map((p) => {
-          const convo = conversations.find((c) => c.personId === p.id);
-          const toTalk = p.breakdown.filter((l) => !l.fits);
-          return (
-            <li key={p.id} className="flex flex-col rounded-[24px] border-2 border-ink bg-white">
-              <div
-                className="flex items-center justify-between rounded-t-[22px] border-b-2 border-ink px-5 py-4"
-                style={{ background: p.color }}
-              >
-                <Avatar name={p.name} color="var(--color-white)" size={56} verified={p.verified} />
-                <p className="font-display text-[40px] leading-none tabular-nums">
-                  {p.score}
-                  <span className="text-xl">%</span>
-                </p>
-              </div>
-
-              <div className="flex flex-1 flex-col p-5">
-                <h2 className="font-display text-2xl">
-                  {p.name}, {p.age}
-                </h2>
-                <p className="text-sm text-ink-soft">
-                  {p.occupation}, {p.area}
-                </p>
-
-                {/* Mini FLATS bar: one segment per dimension, width = its share of the score */}
-                <div
-                  className="mt-4 flex h-3 overflow-hidden rounded-pill border-2 border-ink"
-                  aria-hidden="true"
-                >
-                  {p.breakdown.map((l) => (
-                    <span
-                      key={l.dimension}
-                      style={{ flex: l.score, background: FLATS[l.dimension].color }}
-                    />
-                  ))}
-                </div>
-
-                <p className="mt-4 text-sm">
-                  {toTalk.length === 0
-                    ? 'No obvious clashes. Nice.'
-                    : `Talk about: ${toTalk.map((l) => FLATS[l.dimension].name.toLowerCase()).join(', ')}`}
-                </p>
-
-                <div className="mt-auto flex gap-2 pt-5">
-                  <Link
-                    to={convo ? `/chat/${convo.id}` : '/chat'}
-                    className={buttonClasses('primary', 'flex-1 px-4 py-2.5')}
-                  >
-                    {convo ? 'Open chat' : 'Say hi'}
-                  </Link>
-                  <button
-                    className={buttonClasses('outline', 'px-4 py-2.5')}
-                    aria-label={`Unmatch ${p.name}`}
-                  >
-                    Unmatch
-                  </button>
-                </div>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+      {isPending ? (
+        <p className="mt-10 text-ink-soft">Loading your matches…</p>
+      ) : isError ? (
+        <p className="mt-10">Couldn't load your matches. Refresh to try again.</p>
+      ) : matches.length === 0 ? (
+        <div className="mt-10 rounded-[28px] border-[3px] border-dashed border-ink/40 px-8 py-16 text-center">
+          <p className="font-display text-3xl">No matches yet</p>
+          <p className="mx-auto mt-3 max-w-[42ch] text-ink-soft">
+            When someone you liked likes you back, they'll show up here.
+          </p>
+          <Link to="/discover" className={buttonClasses('primary', 'mt-7')}>
+            Start discovering
+          </Link>
+        </div>
+      ) : (
+        <ul className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {matches.map((m) => (
+            <MatchCard key={m.id} match={m} />
+          ))}
+        </ul>
+      )}
     </AppShell>
+  );
+}
+
+function MatchCard({ match: m }: { match: Match }) {
+  const unmatch = useUnmatch();
+  const [open, setOpen] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const p = m.other;
+  const toTalk = m.breakdown.filter((l) => !l.fits);
+
+  return (
+    <li className="flex flex-col rounded-[24px] border-2 border-ink bg-white">
+      <div
+        className="flex items-center justify-between rounded-t-[22px] border-b-2 border-ink px-5 py-4"
+        style={{ background: colorFor(p.userId) }}
+      >
+        <Avatar name={p.name} color="var(--color-white)" size={56} verified={p.isVerified} />
+        <p className="font-display text-[40px] leading-none tabular-nums">
+          {m.score}
+          <span className="text-xl">%</span>
+        </p>
+      </div>
+
+      <div className="flex flex-1 flex-col p-5">
+        <h2 className="font-display text-2xl">
+          {p.name}, {p.age}
+        </h2>
+        <p className="text-sm text-ink-soft">{p.occupation}</p>
+        <p className="mt-1 text-sm text-ink-soft">
+          {rupees(p.budgetMin)}–{rupees(p.budgetMax)}, moving {formatDate(p.moveInDate)}
+        </p>
+
+        {/* One segment per FLATS dimension; width = its share of the score */}
+        <div
+          className="mt-4 flex h-3 overflow-hidden rounded-pill border-2 border-ink"
+          aria-hidden="true"
+        >
+          {m.breakdown.map((l) => (
+            <span
+              key={l.dimension}
+              style={{ flex: l.score, background: FLATS[l.dimension].color }}
+            />
+          ))}
+        </div>
+
+        <p className="mt-4 text-sm">
+          {toTalk.length === 0
+            ? 'No obvious clashes. Nice.'
+            : `Talk about: ${toTalk.map((l) => FLATS[l.dimension].name.toLowerCase()).join(', ')}`}
+        </p>
+
+        <button
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          className="mt-3 self-start text-sm font-semibold underline underline-offset-4"
+        >
+          {open ? 'Hide details' : 'Why you match'}
+        </button>
+        {open && (
+          <div className="mt-4">
+            <ScoreBreakdown lines={m.breakdown} compact />
+          </div>
+        )}
+
+        <div className="mt-auto flex gap-2 pt-5">
+          <span
+            className={buttonClasses('primary', 'flex-1 cursor-not-allowed px-4 py-2.5 opacity-60')}
+            title="Chat arrives in Stage 5"
+          >
+            Chat coming soon
+          </span>
+          {confirm ? (
+            <button
+              onClick={() => unmatch.mutate(m.id)}
+              className="rounded-pill border-2 border-ink bg-tomato-deep px-4 py-2.5 text-sm font-semibold text-paper"
+            >
+              Confirm
+            </button>
+          ) : (
+            <button
+              onClick={() => setConfirm(true)}
+              className={buttonClasses('outline', 'px-4 py-2.5')}
+              aria-label={`Unmatch ${p.name}`}
+            >
+              Unmatch
+            </button>
+          )}
+        </div>
+      </div>
+    </li>
   );
 }

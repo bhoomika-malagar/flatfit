@@ -43,6 +43,11 @@ model User {
   profile       Profile?
   listings      Listing[]
 
+  swipesGiven    Swipe[] @relation("SwipesGiven")
+  swipesReceived Swipe[] @relation("SwipesReceived")
+  matchesAsA     Match[] @relation("MatchesAsA")
+  matchesAsB     Match[] @relation("MatchesAsB")
+
   @@map("users")
 }
 
@@ -210,4 +215,45 @@ model Listing {
   @@index([city, status, rent])
   @@index([ownerId])
   @@map("listings")
+}
+
+// ─────────────── Stage 4: likes and matches ───────────────
+
+enum SwipeAction {
+  LIKE
+  PASS
+}
+
+/// One row per decision. The unique constraint makes "like the same person twice" impossible.
+model Swipe {
+  id         String      @id @default(uuid())
+  fromUserId String
+  toUserId   String
+  action     SwipeAction
+  createdAt  DateTime    @default(now())
+
+  from User @relation("SwipesGiven", fields: [fromUserId], references: [id], onDelete: Cascade)
+  to   User @relation("SwipesReceived", fields: [toUserId], references: [id], onDelete: Cascade)
+
+  @@unique([fromUserId, toUserId])
+  @@index([toUserId])
+  @@map("swipes")
+}
+
+/// Created when two people LIKE each other.
+/// userAId is always the smaller id, so a pair can only be stored one way (no A-B and B-A duplicates).
+model Match {
+  id        String   @id @default(uuid())
+  userAId   String
+  userBId   String
+  score     Int
+  breakdown Json // the explainable ScoreLine[] at the time of matching
+  createdAt DateTime @default(now())
+
+  userA User @relation("MatchesAsA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB User @relation("MatchesAsB", fields: [userBId], references: [id], onDelete: Cascade)
+
+  @@unique([userAId, userBId])
+  @@index([userBId])
+  @@map("matches")
 }

@@ -1,0 +1,63 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api } from '@/lib/api';
+import type { ScoreLine } from '@/lib/flats';
+import type { Profile } from '@/lib/profile';
+
+export type Candidate = { profile: Profile; score: number; breakdown: ScoreLine[] };
+export type Match = {
+  id: string;
+  score: number;
+  breakdown: ScoreLine[];
+  createdAt: string;
+  other: Profile;
+};
+export type SwipeResult = { matched: false } | { matched: true; match: Omit<Match, 'createdAt'> };
+
+export const matchKeys = {
+  candidates: ['matches', 'candidates'] as const,
+  list: ['matches', 'list'] as const,
+};
+
+export function useCandidates() {
+  return useQuery({
+    queryKey: matchKeys.candidates,
+    queryFn: () =>
+      api<{ candidates: Candidate[] }>('/matches/candidates').then((r) => r.candidates),
+    staleTime: Infinity, // keep the deck stable while swiping; we refetch when it runs out
+    retry: false, // PROFILE_REQUIRED isn't worth retrying
+  });
+}
+
+export function useSwipe() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { toUserId: string; action: 'LIKE' | 'PASS' }) =>
+      api<SwipeResult>('/swipes', { method: 'POST', body: input }),
+    onSuccess: (result) => {
+      if (result.matched) void qc.invalidateQueries({ queryKey: matchKeys.list });
+    },
+  });
+}
+
+export function useMatches() {
+  return useQuery({
+    queryKey: matchKeys.list,
+    queryFn: () => api<{ matches: Match[] }>('/matches').then((r) => r.matches),
+  });
+}
+
+export function useUnmatch() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<void>(`/matches/${id}`, { method: 'DELETE' }),
+    // Optimistic update: remove it from the list immediately, roll back if the request fails
+    onMutate: async (id) => {
+      await qc.cancelQueries({ queryKey: matchKeys.list });
+      const previous = qc.getQueryData<Match[]>(matchKeys.list);
+      qc.setQueryData<Match[]>(matchKeys.list, (old) => old?.filter((m) => m.id !== id));
+      return { previous };
+    },
+    onError: (_err, _id, ctx) => qc.setQueryData(matchKeys.list, ctx?.previous),
+    onSettled: () => qc.invalidateQueries({ queryKey: matchKeys.list }),
+  });
+}

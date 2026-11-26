@@ -8,6 +8,16 @@ import {
   updateListingSchema,
 } from './listings.schemas.js';
 import * as listings from './listings.service.js';
+import { fitWithOwners } from '../matching/matching.service.js';
+
+/** Adds `fit` (your compatibility with the owner) to each listing; null for your own. */
+async function withFit<T extends { ownerId: string }>(viewerId: string, items: T[]) {
+  const fit = await fitWithOwners(
+    viewerId,
+    items.map((l) => l.ownerId),
+  );
+  return items.map((l) => ({ ...l, fit: fit.get(l.ownerId) ?? null }));
+}
 
 export const listingsRouter = Router();
 listingsRouter.use(requireAuth);
@@ -15,7 +25,8 @@ listingsRouter.use(requireAuth);
 // GET /api/listings?city=Hubli&maxRent=10000&sort=rent_asc&page=1
 listingsRouter.get('/', async (req, res) => {
   const query = listingQuerySchema.parse(req.query); // invalid query → 400 via errorHandler
-  sendSuccess(res, await listings.searchListings(query));
+  const page = await listings.searchListings(query);
+  sendSuccess(res, { ...page, items: await withFit(req.user!.id, page.items) });
 });
 
 // Must be registered BEFORE '/:id', or Express would treat "mine" as an id
@@ -24,7 +35,9 @@ listingsRouter.get('/mine', async (req, res) => {
 });
 
 listingsRouter.get('/:id', async (req, res) => {
-  sendSuccess(res, { listing: await listings.getListing(String(req.params.id)) });
+  const listing = await listings.getListing(String(req.params.id));
+  const [withScore] = await withFit(req.user!.id, [listing]);
+  sendSuccess(res, { listing: withScore });
 });
 
 listingsRouter.post('/', validate({ body: createListingSchema }), async (req, res) => {
