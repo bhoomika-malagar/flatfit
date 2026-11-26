@@ -1,27 +1,39 @@
 import type { ReactNode } from 'react';
 import { FLATS, type ScoreLine } from '@/lib/flats';
+import { cld } from '@/lib/upload';
 
-/** Round initial badge. People have no photos in the prototype, so colour identifies them. */
+/** Round profile photo, or a coloured initial when there's no photo. */
 export function Avatar({
   name,
   color,
   size = 48,
   verified = false,
+  photoUrl,
 }: {
   name: string;
   color: string;
   size?: number;
   verified?: boolean;
+  photoUrl?: string | null;
 }) {
   return (
     <span className="relative inline-grid shrink-0" style={{ width: size, height: size }}>
-      <span
-        className="grid place-items-center rounded-full border-2 border-ink font-display"
-        style={{ background: color, fontSize: size * 0.42 }}
-        aria-hidden="true"
-      >
-        {name[0]}
-      </span>
+      {photoUrl ? (
+        <img
+          src={cld(photoUrl, size * 2, size * 2)} // 2x for sharp images on high-DPI screens
+          alt=""
+          className="size-full rounded-full border-2 border-ink object-cover"
+          loading="lazy"
+        />
+      ) : (
+        <span
+          className="grid place-items-center rounded-full border-2 border-ink font-display"
+          style={{ background: color, fontSize: size * 0.42 }}
+          aria-hidden="true"
+        >
+          {name[0]}
+        </span>
+      )}
       {verified && <VerifiedTick className="absolute -right-1 -bottom-1" />}
     </span>
   );

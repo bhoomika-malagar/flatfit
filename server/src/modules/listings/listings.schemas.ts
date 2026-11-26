@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { cloudinaryImageUrl } from '../uploads/cloudinary.js';
 
 const listingBase = z.object({
   type: z.enum(['HAVE_ROOM', 'NEED_ROOM']).default('HAVE_ROOM'),
@@ -11,6 +12,7 @@ const listingBase = z.object({
   bhk: z.enum(['1RK', '1BHK', '2BHK', '3BHK', '4BHK']),
   furnishing: z.enum(['FURNISHED', 'SEMI_FURNISHED', 'UNFURNISHED']),
   amenities: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
+  photos: z.array(cloudinaryImageUrl).max(6, 'Up to 6 photos').default([]),
   availableFrom: z.coerce.date(),
 });
 

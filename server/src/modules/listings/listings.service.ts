@@ -10,7 +10,7 @@ const withOwner = {
       id: true,
       name: true,
       isVerified: true,
-      profile: { select: { age: true, occupation: true } },
+      profile: { select: { age: true, occupation: true, photoUrl: true } },
     },
   },
 } satisfies Prisma.ListingInclude;

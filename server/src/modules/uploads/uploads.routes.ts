@@ -1,0 +1,22 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { requireAuth } from '../../middleware/auth.js';
+import { validate } from '../../middleware/validate.js';
+import { ApiError } from '../../utils/ApiError.js';
+import { sendSuccess } from '../../utils/response.js';
+import { createUploadSignature, isUploadConfigured } from './cloudinary.js';
+
+export const uploadsRouter = Router();
+uploadsRouter.use(requireAuth);
+
+// POST /api/uploads/signature  { kind: 'listing' | 'avatar' }
+uploadsRouter.post(
+  '/signature',
+  validate({ body: z.object({ kind: z.enum(['listing', 'avatar']) }) }),
+  (req, res) => {
+    if (!isUploadConfigured()) {
+      throw new ApiError(503, 'UPLOADS_DISABLED', 'Photo uploads are not set up on this server');
+    }
+    sendSuccess(res, createUploadSignature(req.user!.id, req.body.kind));
+  },
+);

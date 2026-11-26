@@ -12,6 +12,7 @@ export type Listing = {
   bhk: Bhk;
   furnishing: 'FURNISHED' | 'SEMI_FURNISHED' | 'UNFURNISHED';
   amenities: string[];
+  photos: string[];
   availableFrom: string;
   status: 'ACTIVE' | 'FILLED' | 'ARCHIVED';
   isBoosted: boolean;
@@ -20,7 +21,7 @@ export type Listing = {
     id: string;
     name: string;
     isVerified: boolean;
-    profile: { age: number; occupation: string } | null;
+    profile: { age: number; occupation: string; photoUrl: string | null } | null;
   };
   /** Added in Stage 4: how well you'd fit with the owner */
   fit?: number | null;

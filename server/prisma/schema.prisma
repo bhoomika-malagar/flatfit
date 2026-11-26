@@ -4,7 +4,8 @@
 //   Stage 3 → Listing
 //   Stage 4 → Swipe, Match
 //   Stage 5 → Message, MeetupRequest (a match IS the conversation)
-//   Stage 6 → Report, Block, Verification
+//   Stage 6 → photos on Profile and Listing (Cloudinary)
+//   Stage 7 → Report, Block, Verification
 
 generator client {
   provider            = "prisma-client"
@@ -151,6 +152,7 @@ model Profile {
   budgetMax        Int
   moveInDate       DateTime
   genderPreference GenderPreference @default(ANY)
+  photoUrl         String? // Stage 6: Cloudinary URL of the profile photo
 
   // Lifestyle quiz (FLATS)
   food     Food // F
@@ -205,6 +207,7 @@ model Listing {
   bhk           String // "1RK", "1BHK", "2BHK", "3BHK"
   furnishing    Furnishing
   amenities     String[]      @default([])
+  photos        String[]      @default([]) // Stage 6: Cloudinary URLs, first = cover
   availableFrom DateTime
   status        ListingStatus @default(ACTIVE)
   isBoosted     Boolean       @default(false) // paid "featured" placement (Stage 7)

@@ -5,6 +5,7 @@ import { profilesRouter } from './modules/profiles/profiles.routes.js';
 import { listingsRouter } from './modules/listings/listings.routes.js';
 import { matchesRouter, swipesRouter } from './modules/matching/matching.routes.js';
 import { matchChatRouter, meetupsRouter, messagesRouter } from './modules/chat/chat.routes.js';
+import { uploadsRouter } from './modules/uploads/uploads.routes.js';
 
 /**
  * All API routes are mounted under /api.
@@ -22,3 +23,4 @@ apiRouter.use('/matches', matchesRouter);
 apiRouter.use('/matches', matchChatRouter); // /matches/:id/messages, /matches/:id/meetups
 apiRouter.use('/messages', messagesRouter);
 apiRouter.use('/meetups', meetupsRouter);
+apiRouter.use('/uploads', uploadsRouter);

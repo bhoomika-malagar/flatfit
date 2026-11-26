@@ -16,6 +16,7 @@ export type Profile = {
   budgetMax: number;
   moveInDate: string;
   genderPreference: 'SAME' | 'ANY';
+  photoUrl: string | null;
   food: 'VEG' | 'EGG' | 'NON_VEG';
   cooking: Frequency;
   sleep: 'EARLY' | 'LATE' | 'VERY_LATE' | 'SHIFTS';
@@ -30,7 +31,12 @@ export type Profile = {
 type Frequency = 'OFTEN' | 'SOMETIMES' | 'RARELY';
 
 /** The fields the quiz/profile form sends (everything except server-added ones). */
-export type ProfileInput = Omit<Profile, 'userId' | 'name' | 'isVerified' | 'intent'>;
+export type ProfileInput = Omit<
+  Profile,
+  'userId' | 'name' | 'isVerified' | 'intent' | 'photoUrl'
+> & {
+  photoUrl?: string | null;
+};
 
 type Option = { value: string | number; label: string };
 

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { cloudinaryImageUrl } from '../uploads/cloudinary.js';
 
 /**
  * Everything the onboarding quiz + profile form send.
@@ -15,6 +16,7 @@ const base = z.object({
   budgetMax: z.coerce.number().int().min(1000).max(200000),
   moveInDate: z.coerce.date(),
   genderPreference: z.enum(['SAME', 'ANY']).default('ANY'),
+  photoUrl: cloudinaryImageUrl.nullable().optional(), // null removes the photo
 
   food: z.enum(['VEG', 'EGG', 'NON_VEG']),
   cooking: z.enum(['OFTEN', 'SOMETIMES', 'RARELY']),

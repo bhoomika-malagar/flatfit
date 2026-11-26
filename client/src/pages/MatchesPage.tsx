@@ -56,7 +56,13 @@ function MatchCard({ match: m }: { match: Match }) {
         className="flex items-center justify-between rounded-t-[22px] border-b-2 border-ink px-5 py-4"
         style={{ background: colorFor(p.userId) }}
       >
-        <Avatar name={p.name} color="var(--color-white)" size={56} verified={p.isVerified} />
+        <Avatar
+          name={p.name}
+          color="var(--color-white)"
+          size={56}
+          verified={p.isVerified}
+          photoUrl={p.photoUrl}
+        />
         <p className="font-display text-[40px] leading-none tabular-nums">
           {m.score}
           <span className="text-xl">%</span>

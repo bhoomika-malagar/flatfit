@@ -279,7 +279,13 @@ function SwipeCard({
       </span>
 
       <div className="flex items-start justify-between gap-4">
-        <Avatar name={p.name} color={colorFor(p.userId)} size={72} verified={p.isVerified} />
+        <Avatar
+          name={p.name}
+          color={colorFor(p.userId)}
+          size={72}
+          verified={p.isVerified}
+          photoUrl={p.photoUrl}
+        />
         <div className="text-right">
           <p className="font-display text-[60px] leading-none tabular-nums">
             {score}
@@ -345,7 +351,12 @@ function MatchDialog({
       >
         <div className="flex justify-center -space-x-4">
           <Avatar name={me.name} color="var(--color-paper)" size={84} />
-          <Avatar name={match.other.name} color={colorFor(match.other.userId)} size={84} />
+          <Avatar
+            name={match.other.name}
+            color={colorFor(match.other.userId)}
+            size={84}
+            photoUrl={match.other.photoUrl}
+          />
         </div>
         <h2 id="match-title" className="mt-6 font-display text-[40px] leading-none">
           It's a match

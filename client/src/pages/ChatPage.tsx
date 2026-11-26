@@ -111,6 +111,7 @@ function ConversationRow({ match: m, active }: { match: Match; active: boolean }
           color={colorFor(m.other.userId)}
           size={46}
           verified={m.other.isVerified}
+          photoUrl={m.other.photoUrl}
         />
         <span className="min-w-0 flex-1">
           <span className="flex justify-between gap-2">
@@ -194,6 +195,7 @@ function Thread({ match }: { match: Match }) {
           color={colorFor(other.userId)}
           size={42}
           verified={other.isVerified}
+          photoUrl={other.photoUrl}
         />
         <div className="flex-1">
           <p className="font-semibold">{other.name}</p>

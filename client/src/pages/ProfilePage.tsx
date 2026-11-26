@@ -12,6 +12,7 @@ import { api, ApiRequestError } from '@/lib/api';
 import { useAuthStore } from '@/store/auth';
 import { useLogout } from '@/hooks/useAuth';
 import { useMyProfile, useUpdateProfile } from '@/hooks/useProfile';
+import { uploadImage } from '@/lib/upload';
 
 /** Your own profile. GET / PATCH /api/profiles/me */
 export function ProfilePage() {
@@ -27,12 +28,16 @@ export function ProfilePage() {
       <div className="grid gap-8 lg:grid-cols-[1fr_1.3fr]">
         <section className="h-fit rounded-[28px] border-2 border-ink bg-white">
           <div className="grid-paper rounded-t-[26px] border-b-2 border-ink bg-butter/60 px-6 pt-8 pb-6">
-            <Avatar
-              name={user.name}
-              color={colorFor(user.id)}
-              size={96}
-              verified={user.isVerified}
-            />
+            <div className="flex items-end gap-4">
+              <Avatar
+                name={user.name}
+                color={colorFor(user.id)}
+                size={96}
+                verified={user.isVerified}
+                photoUrl={profile?.photoUrl}
+              />
+              {profile && <ProfilePhotoButtons profile={profile} />}
+            </div>
             <h1 className="mt-5 font-display text-[40px] leading-none">
               {user.name}
               {profile && `, ${profile.age}`}
@@ -413,5 +418,54 @@ function DeleteAccountForm() {
         {del.isPending ? 'Deleting…' : 'Delete my account'}
       </button>
     </form>
+  );
+}
+
+/** Upload or remove your profile photo: upload to Cloudinary, then PATCH the URL. */
+function ProfilePhotoButtons({ profile }: { profile: Profile }) {
+  const update = useUpdateProfile();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function onPick(file: File | undefined) {
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const url = await uploadImage(file, 'avatar');
+      await update.mutateAsync({ photoUrl: url });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Upload failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="pb-1 text-sm">
+      <label className="cursor-pointer rounded-pill border-2 border-ink bg-white px-3 py-1.5 font-semibold hover:bg-paper has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-cobalt">
+        {busy ? 'Uploading…' : profile.photoUrl ? 'Change photo' : 'Add a photo'}
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="sr-only"
+          disabled={busy}
+          onChange={(e) => void onPick(e.target.files?.[0])}
+        />
+      </label>
+      {profile.photoUrl && !busy && (
+        <button
+          onClick={() => update.mutate({ photoUrl: null })}
+          className="ml-2 font-semibold underline underline-offset-4"
+        >
+          Remove
+        </button>
+      )}
+      {error && (
+        <p role="alert" className="mt-2 font-semibold text-tomato-deep">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }

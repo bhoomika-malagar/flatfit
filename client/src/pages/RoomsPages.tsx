@@ -7,6 +7,8 @@ import { AppShell } from '@/components/app/AppShell';
 import { Avatar, Chip, PageTitle, RoomArt } from '@/components/app/bits';
 import { buttonClasses } from '@/components/ui/buttonClasses';
 import { Field } from '@/components/ui/Field';
+import { PhotoUploader } from '@/components/ui/PhotoUploader';
+import { cld } from '@/lib/upload';
 import { ApiRequestError } from '@/lib/api';
 import { colorFor, formatDate, rupees } from '@/lib/profile';
 import { AMENITIES, BHKS, FURNISHING_LABEL, type Listing, type ListingInput } from '@/lib/listings';
@@ -256,7 +258,16 @@ function ListingCard({ listing: l }: { listing: Listing }) {
       className="group block overflow-hidden rounded-[24px] border-2 border-ink bg-white transition-transform hover:-translate-y-1"
     >
       <div className="relative border-b-2 border-ink">
-        <RoomArt color={colorFor(l.id)} className="aspect-[16/10] w-full" />
+        {l.photos[0] ? (
+          <img
+            src={cld(l.photos[0], 640, 400)}
+            alt=""
+            loading="lazy"
+            className="aspect-[16/10] w-full object-cover"
+          />
+        ) : (
+          <RoomArt color={colorFor(l.id)} className="aspect-[16/10] w-full" />
+        )}
         {l.isBoosted && (
           <span className="absolute top-3 left-3 rounded-md border-2 border-ink bg-butter px-2 py-0.5 text-xs font-bold">
             Featured
@@ -283,7 +294,12 @@ function ListingCard({ listing: l }: { listing: Listing }) {
           {l.bhk}, {FURNISHING_LABEL[l.furnishing].toLowerCase()}, {l.locality}
         </p>
         <div className="mt-4 flex items-center gap-2 text-sm">
-          <Avatar name={l.owner.name} color={colorFor(l.owner.id)} size={28} />
+          <Avatar
+            name={l.owner.name}
+            color={colorFor(l.owner.id)}
+            size={28}
+            photoUrl={l.owner.profile?.photoUrl}
+          />
           {l.type === 'HAVE_ROOM' ? `${l.owner.name} lives here` : `Posted by ${l.owner.name}`}
         </div>
       </div>
@@ -341,9 +357,7 @@ export function RoomDetailPage() {
 
       <div className="mt-5 grid gap-10 lg:grid-cols-[1.4fr_1fr]">
         <div>
-          <div className="overflow-hidden rounded-[28px] border-2 border-ink">
-            <RoomArt color={colorFor(l.id)} className="aspect-[16/9] w-full" />
-          </div>
+          <Gallery photos={l.photos} fallbackColor={colorFor(l.id)} title={l.title} />
 
           <h1 className="mt-8 font-display text-[clamp(30px,4vw,44px)] leading-[1.08]">
             {l.title}
@@ -387,6 +401,7 @@ export function RoomDetailPage() {
                 color={colorFor(l.owner.id)}
                 size={60}
                 verified={l.owner.isVerified}
+                photoUrl={l.owner.profile?.photoUrl}
               />
               <div className="flex-1">
                 <p className="font-display text-2xl">
@@ -539,6 +554,7 @@ function ListingForm({
   onSubmit: (input: ListingInput) => Promise<void>;
 }) {
   const [amenities, setAmenities] = useState<string[]>(initial?.amenities ?? ['Wi-Fi']);
+  const [photos, setPhotos] = useState<string[]>(initial?.photos ?? []);
   const {
     register,
     handleSubmit,
@@ -567,6 +583,7 @@ function ListingForm({
         rent: Number(v.rent),
         deposit: Number(v.deposit || 0),
         amenities,
+        photos,
       });
     } catch (err) {
       if (err instanceof ApiRequestError && err.details) {
@@ -666,6 +683,11 @@ function ListingForm({
             </div>
           </section>
 
+          <section className="space-y-4 rounded-[24px] border-2 border-ink bg-white p-6">
+            <h2 className="font-display text-2xl">Photos</h2>
+            <PhotoUploader photos={photos} onChange={setPhotos} />
+          </section>
+
           <section className="space-y-5 rounded-[24px] border-2 border-ink bg-white p-6">
             <h2 className="font-display text-2xl">What's included</h2>
             <div className="flex flex-wrap gap-2">
@@ -715,5 +737,54 @@ function ListingForm({
         </form>
       </div>
     </AppShell>
+  );
+}
+
+/** Big photo + thumbnails. Falls back to the illustration when there are no photos. */
+function Gallery({
+  photos,
+  fallbackColor,
+  title,
+}: {
+  photos: string[];
+  fallbackColor: string;
+  title: string;
+}) {
+  const [active, setActive] = useState(0);
+  const current = photos[active] ?? photos[0];
+
+  if (!current) {
+    return (
+      <div className="overflow-hidden rounded-[28px] border-2 border-ink">
+        <RoomArt color={fallbackColor} className="aspect-[16/9] w-full" />
+      </div>
+    );
+  }
+  return (
+    <div>
+      <div className="overflow-hidden rounded-[28px] border-2 border-ink bg-paper-deep">
+        <img
+          src={cld(current, 1200, 675)}
+          alt={`${title}, photo ${active + 1} of ${photos.length}`}
+          className="aspect-[16/9] w-full object-cover"
+        />
+      </div>
+      {photos.length > 1 && (
+        <ul className="mt-3 flex gap-2 overflow-x-auto pb-1">
+          {photos.map((url, i) => (
+            <li key={url} className="shrink-0">
+              <button
+                onClick={() => setActive(i)}
+                aria-label={`Show photo ${i + 1}`}
+                aria-current={i === active}
+                className={`overflow-hidden rounded-xl border-2 ${i === active ? 'border-tomato' : 'border-ink'}`}
+              >
+                <img src={cld(url, 160, 110)} alt="" className="h-[55px] w-20 object-cover" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

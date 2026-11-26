@@ -3,6 +3,7 @@ import { Link, NavLink } from 'react-router';
 import { Logo } from '../layout/SiteHeader';
 import { Avatar } from './bits';
 import { useMatches } from '@/hooks/useMatching';
+import { useMyProfile } from '@/hooks/useProfile';
 import { colorFor } from '@/lib/profile';
 import { useAuthStore } from '@/store/auth';
 
@@ -25,6 +26,7 @@ const nav = [
 export function AppShell({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   const user = useAuthStore((s) => s.user);
   const { data: matches } = useMatches();
+  const { data: myProfile } = useMyProfile();
   const unread = matches?.reduce((n, m) => n + m.unread, 0) ?? 0;
   return (
     <div className="min-h-dvh pb-20 md:pb-0">
@@ -63,6 +65,7 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
                 color={colorFor(user?.id ?? '')}
                 size={38}
                 verified={user?.isVerified}
+                photoUrl={myProfile?.photoUrl}
               />
             </NavLink>
           </div>

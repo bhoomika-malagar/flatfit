@@ -30,6 +30,9 @@ jobs:
       CLIENT_URL: http://localhost:5173
       JWT_ACCESS_SECRET: ci-only-secret-that-is-at-least-32-characters
       BCRYPT_ROUNDS: '4'
+      CLOUDINARY_CLOUD_NAME: test-cloud
+      CLOUDINARY_API_KEY: '123456789'
+      CLOUDINARY_API_SECRET: test-secret
 
     steps:
       - uses: actions/checkout@v4
