@@ -9,7 +9,7 @@ FlatFit is a flatmate-matching platform for Indian cities. Most rental apps matc
 ## Tech stack
 
 **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, React Router, TanStack Query, Zustand, React Hook Form + Zod
-**Backend:** Node.js, Express 5, TypeScript, Zod, JWT, bcrypt
+**Backend:** Node.js, Express 5, TypeScript, Zod, JWT, bcrypt, Socket.io
 **Database:** PostgreSQL 16, Prisma 7
 **Tooling:** ESLint, Prettier, Vitest, Supertest, Docker Compose, GitHub Actions
 
@@ -20,7 +20,7 @@ FlatFit is a flatmate-matching platform for Indian cities. Most rental apps matc
 - [x] Stage 2: Profile and lifestyle quiz
 - [x] Stage 3: Listings (full CRUD, search, pagination, ownership checks)
 - [x] Stage 4: Matching engine and swipe deck (explainable scoring, mutual likes, race-safe matches)
-- [ ] Stage 5: Real-time chat and meet-ups
+- [x] Stage 5: Real-time chat and meet-ups (Socket.io, cursor pagination, read receipts)
 - [ ] Stage 6: Trust and safety, admin
 - [ ] Stage 7: Payments, polish, deployment
 

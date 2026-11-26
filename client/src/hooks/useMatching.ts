@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import type { ScoreLine } from '@/lib/flats';
 import type { Profile } from '@/lib/profile';
+import type { ChatMessage } from './useChat';
 
 export type Candidate = { profile: Profile; score: number; breakdown: ScoreLine[] };
 export type Match = {
@@ -10,8 +11,12 @@ export type Match = {
   breakdown: ScoreLine[];
   createdAt: string;
   other: Profile;
+  lastMessage: ChatMessage | null;
+  unread: number;
 };
-export type SwipeResult = { matched: false } | { matched: true; match: Omit<Match, 'createdAt'> };
+export type SwipeResult =
+  | { matched: false }
+  | { matched: true; match: Omit<Match, 'createdAt' | 'lastMessage' | 'unread'> };
 
 export const matchKeys = {
   candidates: ['matches', 'candidates'] as const,

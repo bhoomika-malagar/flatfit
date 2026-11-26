@@ -3,6 +3,8 @@ import { ApiError } from '../../utils/ApiError.js';
 import { Prisma, type Profile } from '../../generated/prisma/client.js';
 import { toPublicProfile } from '../profiles/profiles.service.js';
 import { computeScore, type ScoreLine } from './score.js';
+import { emitToUsers } from '../../realtime/io.js';
+import { chatSummaries } from '../chat/chat.service.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const MOVE_IN_WINDOW_DAYS = 60;
@@ -113,6 +115,9 @@ export async function swipe(fromUserId: string, toUserId: string, action: 'LIKE'
     });
   }
 
+  // Tell the other person live (if they're online) so their Matches page updates
+  emitToUsers([toUserId], 'match:new', { matchId: match.id });
+
   return {
     matched: true as const,
     match: { id: match.id, score: match.score, breakdown, other: toPublicProfile(them) },
@@ -131,9 +136,15 @@ export async function listMatches(userId: string) {
     orderBy: { createdAt: 'desc' },
   });
 
-  return matches.flatMap((m) => {
+  const summaries = await chatSummaries(
+    userId,
+    matches.map((m) => m.id),
+  );
+
+  const list = matches.flatMap((m) => {
     const other = m.userAId === userId ? m.userB : m.userA;
     if (!other.profile) return []; // their profile was removed
+    const { lastMessage, unread } = summaries.get(m.id)!;
     return [
       {
         id: m.id,
@@ -141,9 +152,16 @@ export async function listMatches(userId: string) {
         breakdown: m.breakdown as unknown as ScoreLine[],
         createdAt: m.createdAt,
         other: toPublicProfile(other.profile),
+        lastMessage,
+        unread,
       },
     ];
   });
+
+  // Most recent activity first: a new message or a new match
+  const activity = (x: (typeof list)[number]) =>
+    (x.lastMessage?.createdAt ?? x.createdAt).getTime();
+  return list.sort((a, b) => activity(b) - activity(a));
 }
 
 /** Unmatch. The swipes stay, so you won't be shown each other again. */
@@ -151,7 +169,8 @@ export async function unmatch(userId: string, matchId: string) {
   const match = await prisma.match.findUnique({ where: { id: matchId } });
   if (!match) throw ApiError.notFound('Match not found');
   if (match.userAId !== userId && match.userBId !== userId) throw ApiError.forbidden();
-  await prisma.match.delete({ where: { id: matchId } });
+  await prisma.match.delete({ where: { id: matchId } }); // messages + meet-ups cascade
+  emitToUsers([match.userAId, match.userBId], 'match:removed', { matchId });
 }
 
 /** Fit score between the viewer and each listing owner (used on the Rooms pages). */

@@ -10,8 +10,11 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    // In development, /api/* is forwarded to the Express server.
+    // In development, /api/* and /socket.io are forwarded to the Express server.
     // The browser sees one origin, so no CORS issues locally.
-    proxy: { '/api': 'http://localhost:4000' },
+    proxy: {
+      '/api': 'http://localhost:4000',
+      '/socket.io': { target: 'http://localhost:4000', ws: true }, // WebSockets for chat
+    },
   },
 });

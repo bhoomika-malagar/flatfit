@@ -3,7 +3,7 @@
 //   Stage 2 → Profile (basics + lifestyle answers)
 //   Stage 3 → Listing
 //   Stage 4 → Swipe, Match
-//   Stage 5 → Conversation, Message, MeetupRequest
+//   Stage 5 → Message, MeetupRequest (a match IS the conversation)
 //   Stage 6 → Report, Block, Verification
 
 generator client {
@@ -47,6 +47,9 @@ model User {
   swipesReceived Swipe[] @relation("SwipesReceived")
   matchesAsA     Match[] @relation("MatchesAsA")
   matchesAsB     Match[] @relation("MatchesAsB")
+
+  messagesSent    Message[]
+  meetupsProposed MeetupRequest[]
 
   @@map("users")
 }
@@ -253,7 +256,55 @@ model Match {
   userA User @relation("MatchesAsA", fields: [userAId], references: [id], onDelete: Cascade)
   userB User @relation("MatchesAsB", fields: [userBId], references: [id], onDelete: Cascade)
 
+  messages Message[]
+  meetups  MeetupRequest[]
+
   @@unique([userAId, userBId])
   @@index([userBId])
   @@map("matches")
+}
+
+// ─────────────── Stage 5: chat and meet-ups ───────────────
+
+/// A chat message between two matched people. Unmatching deletes the chat (cascade).
+model Message {
+  id        String    @id @default(uuid())
+  matchId   String
+  senderId  String
+  body      String
+  readAt    DateTime? // when the other person saw it (read receipts)
+  deletedAt DateTime? // soft delete: the row stays, the text is hidden
+  createdAt DateTime  @default(now())
+
+  match  Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  sender User  @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  /// Matches the chat query: WHERE matchId = ? ORDER BY createdAt DESC
+  @@index([matchId, createdAt])
+  @@map("messages")
+}
+
+enum MeetupStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+}
+
+/// "Let's meet before moving in": a proposed time and place, accepted or declined by the other person.
+model MeetupRequest {
+  id           String       @id @default(uuid())
+  matchId      String
+  proposedById String
+  place        String
+  startsAt     DateTime
+  status       MeetupStatus @default(PENDING)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  match      Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  proposedBy User  @relation(fields: [proposedById], references: [id], onDelete: Cascade)
+
+  @@index([matchId])
+  @@map("meetup_requests")
 }

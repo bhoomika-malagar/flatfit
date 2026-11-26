@@ -7,7 +7,7 @@ export const app = createApp();
 /** Wipe all data between tests so each test starts from a clean database. */
 export async function resetDb() {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE "matches", "swipes", "listings", "profiles", "refresh_tokens", "users" RESTART IDENTITY CASCADE',
+    'TRUNCATE TABLE "meetup_requests", "messages", "matches", "swipes", "listings", "profiles", "refresh_tokens", "users" RESTART IDENTITY CASCADE',
   );
 }
 
@@ -72,4 +72,24 @@ export async function registerUser(overrides: Partial<typeof validUser> = {}) {
     .post('/api/auth/register')
     .send({ ...validUser, ...overrides });
   return { res, accessToken: res.body.data?.accessToken as string, cookie: refreshCookie(res)! };
+}
+
+/** Two people who have matched with each other. Returns their tokens, ids and the match id. */
+export async function matchedPair() {
+  const make = async (email: string, name: string) => {
+    const { accessToken, res } = await registerUser({ email, name });
+    await request(app).put('/api/profiles/me').set(auth(accessToken)).send(sampleProfile);
+    return { token: accessToken, id: res.body.data.user.id as string };
+  };
+  const riya = await make('riya@example.com', 'Riya');
+  const anu = await make('anu@example.com', 'Anu');
+  await request(app)
+    .post('/api/swipes')
+    .set(auth(riya.token))
+    .send({ toUserId: anu.id, action: 'LIKE' });
+  const res = await request(app)
+    .post('/api/swipes')
+    .set(auth(anu.token))
+    .send({ toUserId: riya.id, action: 'LIKE' });
+  return { riya, anu, matchId: res.body.data.match.id as string };
 }

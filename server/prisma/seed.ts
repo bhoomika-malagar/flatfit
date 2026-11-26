@@ -7,12 +7,14 @@
  * in @flatfit.demo) and recreates them. Real accounts are never touched.
  *
  * Demo login → demo@flatfit.demo / flatmate123
- * Riya, Ananya and Meera have already liked the demo account,
- * so liking them back on Discover creates a match straight away.
+ * Riya and Ananya have already liked the demo account, so liking them back on
+ * Discover creates a match straight away. The demo account is already matched
+ * with Meera, with a short chat and a meet-up request waiting.
  */
 import bcrypt from 'bcryptjs';
 import { prisma } from '../src/lib/prisma.js';
 import type { Prisma } from '../src/generated/prisma/client.js';
+import { computeScore } from '../src/modules/matching/score.js';
 
 const PASSWORD = 'flatmate123';
 const DOMAIN = '@flatfit.demo';
@@ -325,6 +327,42 @@ async function main() {
       data: { fromUserId: ids[key]!, toUserId: ids.demo!, action: 'LIKE' },
     });
   }
+
+  // The demo account already matched with Meera, so Chats isn't empty
+  await prisma.swipe.create({
+    data: { fromUserId: ids.demo!, toUserId: ids.meera!, action: 'LIKE' },
+  });
+  const [demoProfile, meeraProfile] = await Promise.all([
+    prisma.profile.findUniqueOrThrow({ where: { userId: ids.demo! } }),
+    prisma.profile.findUniqueOrThrow({ where: { userId: ids.meera! } }),
+  ]);
+  const { score, breakdown } = computeScore(demoProfile, meeraProfile);
+  const [userAId, userBId] = [ids.demo!, ids.meera!].sort() as [string, string];
+  const match = await prisma.match.create({
+    data: { userAId, userBId, score, breakdown: breakdown as unknown as Prisma.InputJsonValue },
+  });
+
+  const minutesAgo = (n: number) => new Date(Date.now() - n * 60 * 1000);
+  const chat: [string, string, number][] = [
+    ['meera', 'Hi Aditi! FlatFit says we fit well, except my shift timings 😅', 95],
+    ['demo', 'Hi Meera! Shifts are fine, I sleep early and I am a deep sleeper.', 90],
+    ['meera', 'Perfect. The room is close to KIMS, ten minutes from the bus stand.', 88],
+    ['demo', 'Sounds great. Is the room furnished?', 60],
+    ['meera', 'Fully furnished, attached bathroom too. Want to come see it this weekend?', 12],
+  ];
+  for (const [from, body, ago] of chat) {
+    await prisma.message.create({
+      data: { matchId: match.id, senderId: ids[from]!, body, createdAt: minutesAgo(ago) },
+    });
+  }
+  await prisma.meetupRequest.create({
+    data: {
+      matchId: match.id,
+      proposedById: ids.meera!,
+      place: 'Café Coffee Day, Vidyanagar',
+      startsAt: days(3),
+    },
+  });
 
   console.log(`Removed ${removed.count} old demo accounts.`);
   console.log(`Created ${people.length} people and ${listings.length} rooms in Hubli.`);

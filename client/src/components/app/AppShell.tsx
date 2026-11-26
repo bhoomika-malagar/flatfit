@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router';
 import { Logo } from '../layout/SiteHeader';
 import { Avatar } from './bits';
-import { conversations } from '@/mocks/data';
+import { useMatches } from '@/hooks/useMatching';
 import { colorFor } from '@/lib/profile';
 import { useAuthStore } from '@/store/auth';
 
@@ -21,11 +21,11 @@ const nav = [
   { to: '/rooms', label: 'Rooms', icon: 'M3 11l9-7 9 7v9H3Z M9 20v-6h6v6' },
 ];
 
-const unread = conversations.reduce((n, c) => n + c.unread, 0);
-
 /** Layout for every signed-in screen: ruled top bar on desktop, tab bar on mobile. */
 export function AppShell({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   const user = useAuthStore((s) => s.user);
+  const { data: matches } = useMatches();
+  const unread = matches?.reduce((n, m) => n + m.unread, 0) ?? 0;
   return (
     <div className="min-h-dvh pb-20 md:pb-0">
       <header className="sticky top-0 z-30 border-b-2 border-ink bg-paper">

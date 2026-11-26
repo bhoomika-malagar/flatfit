@@ -9,16 +9,16 @@ import { ChatPage } from './pages/ChatPage';
 import { EditRoomPage, NewRoomPage, RoomDetailPage, RoomsPage } from './pages/RoomsPages';
 import { ProfilePage } from './pages/ProfilePage';
 import { AdminPage } from './pages/AdminPage';
-import { ScreenSwitcher } from './components/dev/ScreenSwitcher';
-import { AuthBootstrap, DEMO_MODE, GuestOnly, RequireAuth } from './components/auth/AuthGate';
+import { AuthBootstrap, GuestOnly, RequireAuth } from './components/auth/AuthGate';
+import { RealtimeBridge } from './components/realtime/RealtimeBridge';
 
 /**
  * Routes are grouped by who may see them.
- * Screens not yet connected to the API still use sample data from src/mocks.
  */
 export function App() {
   return (
     <AuthBootstrap>
+      <RealtimeBridge />
       <Routes>
         {/* Anyone */}
         <Route path="/" element={<LandingPage />} />
@@ -47,7 +47,6 @@ export function App() {
 
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
-      {DEMO_MODE && <ScreenSwitcher />}
     </AuthBootstrap>
   );
 }

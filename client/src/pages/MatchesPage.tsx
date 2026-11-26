@@ -105,12 +105,9 @@ function MatchCard({ match: m }: { match: Match }) {
         )}
 
         <div className="mt-auto flex gap-2 pt-5">
-          <span
-            className={buttonClasses('primary', 'flex-1 cursor-not-allowed px-4 py-2.5 opacity-60')}
-            title="Chat arrives in Stage 5"
-          >
-            Chat coming soon
-          </span>
+          <Link to={`/chat/${m.id}`} className={buttonClasses('primary', 'flex-1 px-4 py-2.5')}>
+            {m.unread > 0 ? `Chat (${m.unread} new)` : m.lastMessage ? 'Open chat' : 'Say hi'}
+          </Link>
           {confirm ? (
             <button
               onClick={() => unmatch.mutate(m.id)}
