@@ -1,0 +1,19 @@
+// FlatFit database schema.
+// Stage 0 only wires up Prisma. Models are added stage by stage:
+//   Stage 1 → User, RefreshToken
+//   Stage 2 → Profile, LifestylePrefs
+//   Stage 3 → Listing
+//   Stage 4 → Swipe, Match
+//   Stage 5 → Conversation, Message, MeetupRequest
+//   Stage 6 → Report, Block, Verification
+
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  moduleFormat           = "esm"
+  importFileExtension    = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}

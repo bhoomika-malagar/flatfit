@@ -1,0 +1,24 @@
+import 'dotenv/config';
+import { z } from 'zod';
+
+/**
+ * Validate environment variables once, at startup.
+ * If something is missing or malformed the server refuses to boot,
+ * instead of crashing later with a confusing error deep in a request.
+ */
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().positive().default(4000),
+  DATABASE_URL: z.string().url(),
+  CLIENT_URL: z.string().url().default('http://localhost:5173'),
+});
+
+const parsed = envSchema.safeParse(process.env);
+
+if (!parsed.success) {
+  console.error('Invalid environment variables:', z.flattenError(parsed.error).fieldErrors);
+  process.exit(1);
+}
+
+export const env = parsed.data;
+export const isProduction = env.NODE_ENV === 'production';

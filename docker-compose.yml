@@ -1,0 +1,23 @@
+# Local development database.
+# Run `npm run db:up` (or `docker compose up -d db`) and Postgres is available on localhost:5432.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: flatfit-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: flatfit
+      POSTGRES_PASSWORD: flatfit
+      POSTGRES_DB: flatfit
+    ports:
+      - '5432:5432'
+    volumes:
+      - flatfit-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U flatfit -d flatfit']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  flatfit-pgdata:

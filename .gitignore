@@ -1,0 +1,22 @@
+# dependencies
+node_modules/
+
+# builds
+dist/
+build/
+coverage/
+
+# generated
+server/src/generated/
+
+# env files (never commit secrets)
+.env
+.env.*
+!.env.example
+
+# logs & os
+*.log
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea/

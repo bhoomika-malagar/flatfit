@@ -1,0 +1,61 @@
+# FlatFit
+
+**Find a flatmate who lives like you do.**
+
+FlatFit is a flatmate-matching platform for Indian cities. Most rental apps match on the flat: rent, location, BHK. FlatFit matches on how people actually live: food habits, sleep schedule, smoking, tidiness and guests (the **FLATS** dimensions). It shows a compatibility score that explains itself, before anyone signs an 11-month rent agreement.
+
+> Full problem statement, data model and roadmap: [`docs/PROJECT_BRIEF.md`](docs/PROJECT_BRIEF.md)
+
+## Tech stack
+
+**Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, React Router, TanStack Query
+**Backend:** Node.js, Express 5, TypeScript, Zod
+**Database:** PostgreSQL 16, Prisma 7
+**Tooling:** ESLint, Prettier, Vitest, Supertest, Docker Compose, GitHub Actions
+
+## Progress
+
+- [x] Stage 0: Foundation (monorepo, API skeleton, database, design system, CI)
+- [ ] Stage 1: Authentication
+- [ ] Stage 2: Profile and lifestyle quiz
+- [ ] Stage 3: Listings
+- [ ] Stage 4: Matching engine and swipe deck
+- [ ] Stage 5: Real-time chat and meet-ups
+- [ ] Stage 6: Trust and safety, admin
+- [ ] Stage 7: Payments, polish, deployment
+
+## Run it locally
+
+You need **Node 22+**, **Docker Desktop** and **Git**.
+
+```bash
+git clone https://github.com/bhoomika-malagar/flatfit.git
+cd flatfit
+npm install                          # installs client + server, generates the Prisma client
+cp server/.env.example server/.env   # Windows PowerShell: copy server\.env.example server\.env
+npm run db:up                        # starts Postgres in Docker
+npm run dev                          # API on :4000, web app on :5173
+```
+
+Open http://localhost:5173. The footer should say **"API and database online"**.
+
+### Useful scripts
+
+| Command                           | What it does                                                       |
+| --------------------------------- | ------------------------------------------------------------------ |
+| `npm run dev`                     | Starts the database, API and web app together                      |
+| `npm run lint` / `npm run format` | ESLint / Prettier                                                  |
+| `npm run typecheck`               | TypeScript checks for both apps                                    |
+| `npm test`                        | API tests (needs the database running)                             |
+| `npm run db:migrate -w server`    | Creates and applies a new migration after changing `schema.prisma` |
+| `npm run db:studio -w server`     | Opens Prisma Studio to browse the database                         |
+
+## Project structure
+
+```
+client/   React app (pages, components, hooks, design tokens in src/index.css)
+server/   Express API (modules/<feature>/ routes → controller → service), Prisma schema
+docs/     Brief, architecture, design notes, per-stage notes
+```
+
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for how a request flows through the system.
