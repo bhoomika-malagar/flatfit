@@ -7,7 +7,7 @@ export const app = createApp();
 /** Wipe all data between tests so each test starts from a clean database. */
 export async function resetDb() {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE "meetup_requests", "messages", "matches", "swipes", "listings", "profiles", "refresh_tokens", "users" RESTART IDENTITY CASCADE',
+    'TRUNCATE TABLE "verifications", "blocks", "reports", "meetup_requests", "messages", "matches", "swipes", "listings", "profiles", "refresh_tokens", "users" RESTART IDENTITY CASCADE',
   );
 }
 
@@ -92,4 +92,20 @@ export async function matchedPair() {
     .set(auth(anu.token))
     .send({ toUserId: riya.id, action: 'LIKE' });
   return { riya, anu, matchId: res.body.data.match.id as string };
+}
+
+/** Registers a user and promotes them to ADMIN (directly in the database, like make-admin). */
+export async function registerAdmin() {
+  const { accessToken: _ignored, res } = await registerUser({
+    email: 'admin@example.com',
+    name: 'Admin',
+  });
+  const id = res.body.data.user.id as string;
+  const { prisma } = await import('../src/lib/prisma.js');
+  await prisma.user.update({ where: { id }, data: { role: 'ADMIN' } });
+  // Log in again so the new token carries role: ADMIN
+  const login = await request(app)
+    .post('/api/auth/login')
+    .send({ email: 'admin@example.com', password: validUser.password });
+  return { token: login.body.data.accessToken as string, id };
 }

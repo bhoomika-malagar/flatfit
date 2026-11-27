@@ -5,6 +5,7 @@ import { toPublicProfile } from '../profiles/profiles.service.js';
 import { computeScore, type ScoreLine } from './score.js';
 import { emitToUsers } from '../../realtime/io.js';
 import { chatSummaries } from '../chat/chat.service.js';
+import { hiddenUserIds, isBlockedEitherWay } from '../safety/safety.service.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const MOVE_IN_WINDOW_DAYS = 60;
@@ -22,9 +23,10 @@ async function requireMyProfile(userId: string) {
  * same city, overlapping budgets, both gender preferences respected,
  * move-in dates within 60 days, no smoking/pet dealbreakers, not already swiped.
  */
-function hardFilters(me: Profile): Prisma.ProfileWhereInput {
+function hardFilters(me: Profile, hidden: string[]): Prisma.ProfileWhereInput {
   const and: Prisma.ProfileWhereInput[] = [
-    { userId: { not: me.userId } },
+    { userId: { notIn: [me.userId, ...hidden] } }, // never me, never anyone blocked either way
+    { user: { isSuspended: false } },
     { city: { equals: me.city, mode: 'insensitive' } },
     // Ranges [a1,a2] and [b1,b2] overlap when a1 <= b2 AND a2 >= b1
     { budgetMin: { lte: me.budgetMax } },
@@ -57,7 +59,7 @@ function hardFilters(me: Profile): Prisma.ProfileWhereInput {
 export async function getCandidates(userId: string, limit = 20) {
   const me = await requireMyProfile(userId);
   const pool = await prisma.profile.findMany({
-    where: hardFilters(me),
+    where: hardFilters(me, await hiddenUserIds(userId)),
     include: withUser,
     take: 200, // cap the work per request; plenty for one city
   });
@@ -84,6 +86,7 @@ export async function swipe(fromUserId: string, toUserId: string, action: 'LIKE'
   const me = await requireMyProfile(fromUserId);
   const them = await prisma.profile.findUnique({ where: { userId: toUserId }, include: withUser });
   if (!them) throw ApiError.notFound('That person is no longer on FlatFit');
+  if (await isBlockedEitherWay(fromUserId, toUserId)) throw ApiError.forbidden();
 
   try {
     await prisma.swipe.create({ data: { fromUserId, toUserId, action } });

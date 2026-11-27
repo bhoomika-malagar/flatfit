@@ -7,6 +7,7 @@ import { buttonClasses } from '@/components/ui/buttonClasses';
 import { ApiRequestError } from '@/lib/api';
 import { colorFor, formatDate, rupees } from '@/lib/profile';
 import { useAuthStore } from '@/store/auth';
+import { ReportDialog } from '@/components/safety/ReportDialog';
 import {
   matchKeys,
   useCandidates,
@@ -31,6 +32,7 @@ export function DiscoverPage() {
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [decided, setDecided] = useState<Set<string>>(new Set());
   const [leaving, setLeaving] = useState<Decision | null>(null);
+  const [reporting, setReporting] = useState<{ userId: string; name: string } | null>(null);
   const [matched, setMatched] = useState<Extract<SwipeResult, { matched: true }>['match'] | null>(
     null,
   );
@@ -163,6 +165,7 @@ export function DiscoverPage() {
                   candidate={current}
                   leaving={leaving}
                   onSwipe={decide}
+                  onReport={setReporting}
                 />
               </div>
 
@@ -212,6 +215,14 @@ export function DiscoverPage() {
       </div>
 
       {matched && <MatchDialog match={matched} onClose={() => setMatched(null)} />}
+      {reporting && (
+        <ReportDialog
+          targetUserId={reporting.userId}
+          targetName={reporting.name}
+          onClose={() => setReporting(null)}
+          onBlocked={() => setReporting(null)}
+        />
+      )}
     </AppShell>
   );
 }
@@ -220,10 +231,12 @@ function SwipeCard({
   candidate,
   leaving,
   onSwipe,
+  onReport,
 }: {
   candidate: Candidate;
   leaving: Decision | null;
   onSwipe: (d: Decision) => void;
+  onReport: (who: { userId: string; name: string }) => void;
 }) {
   const { profile: p, score, breakdown } = candidate;
   const [dx, setDx] = useState(0);
@@ -317,6 +330,13 @@ function SwipeCard({
         <h3 className="mb-4 text-sm font-semibold">Why you match</h3>
         <ScoreBreakdown lines={breakdown} />
       </div>
+
+      <button
+        onClick={() => onReport({ userId: p.userId, name: p.name.split(' ')[0] ?? p.name })}
+        className="mt-5 text-sm font-semibold text-ink-soft underline-offset-4 hover:text-ink hover:underline"
+      >
+        Report {p.name.split(' ')[0]}
+      </button>
     </article>
   );
 }

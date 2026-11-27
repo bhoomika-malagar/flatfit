@@ -23,7 +23,7 @@ FlatFit is a flatmate-matching platform for Indian cities. Most rental apps matc
 - [x] Stage 4: Matching engine and swipe deck (explainable scoring, mutual likes, race-safe matches)
 - [x] Stage 5: Real-time chat and meet-ups (Socket.io, cursor pagination, read receipts)
 - [x] Stage 6: Photos for rooms and profiles (Cloudinary signed uploads)
-- [ ] Stage 7: Trust and safety, admin
+- [x] Stage 7: Trust and safety: reports, blocks, ID verification, admin panel with RBAC and audit trail
 - [ ] Stage 8: Polish and deployment
 
 ## Run it locally
@@ -44,7 +44,12 @@ npm run dev                          # API on :4000, web app on :5173
 
 Open http://localhost:5173. The footer should say **"API and database online"**.
 
-**Demo login:** `demo@flatfit.demo` / `flatmate123`. Like Riya, Ananya or Meera on Discover for an instant match.
+**Demo logins** (password `flatmate123` for all):
+
+- `demo@flatfit.demo`: a regular user. Like Riya or Ananya on Discover for an instant match, and check the chat with Meera.
+- `admin@flatfit.demo`: an admin, with reports and ID checks waiting in the Admin tab.
+
+To make your own account an admin: `npm run make-admin -w server -- you@example.com`
 
 ### Useful scripts
 

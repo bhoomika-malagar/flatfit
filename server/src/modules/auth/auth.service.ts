@@ -24,6 +24,12 @@ export type PublicUser = ReturnType<typeof toPublicUser>;
 export type Session = { user: PublicUser; accessToken: string; refreshToken: string };
 
 const INVALID_LOGIN = 'Email or password is incorrect';
+const SUSPENDED = () =>
+  new ApiError(
+    403,
+    'ACCOUNT_SUSPENDED',
+    'This account is suspended. Write to support@flatfit.app if you think this is a mistake.',
+  );
 
 // Compared against when the email doesn't exist, so a wrong email takes
 // as long as a wrong password. Otherwise response time reveals which emails are registered.
@@ -68,6 +74,8 @@ export async function login(input: LoginInput): Promise<Session> {
   const user = await prisma.user.findUnique({ where: { email: input.email } });
   const ok = await bcrypt.compare(input.password, user?.passwordHash ?? DUMMY_HASH);
   if (!user || !ok) throw ApiError.unauthorized(INVALID_LOGIN);
+  // Checked AFTER the password, so this message never reveals that an email exists
+  if (user.isSuspended) throw SUSPENDED();
   return startSession(user);
 }
 
@@ -94,6 +102,7 @@ export async function refresh(refreshToken: string | undefined): Promise<Session
   }
   if (stored.expiresAt < new Date())
     throw ApiError.unauthorized('Session expired. Please log in again.');
+  if (stored.user.isSuspended) throw SUSPENDED();
 
   // Revoke-and-replace in one transaction: never two live tokens, never zero
   return prisma.$transaction(async (tx) => {

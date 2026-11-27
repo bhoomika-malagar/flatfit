@@ -9,7 +9,7 @@ import { ChatPage } from './pages/ChatPage';
 import { EditRoomPage, NewRoomPage, RoomDetailPage, RoomsPage } from './pages/RoomsPages';
 import { ProfilePage } from './pages/ProfilePage';
 import { AdminPage } from './pages/AdminPage';
-import { AuthBootstrap, GuestOnly, RequireAuth } from './components/auth/AuthGate';
+import { AuthBootstrap, GuestOnly, RequireAdmin, RequireAuth } from './components/auth/AuthGate';
 import { RealtimeBridge } from './components/realtime/RealtimeBridge';
 
 /**
@@ -41,8 +41,10 @@ export function App() {
           <Route path="/rooms/:id" element={<RoomDetailPage />} />
           <Route path="/rooms/:id/edit" element={<EditRoomPage />} />
           <Route path="/profile" element={<ProfilePage />} />
-          {/* Stage 6 adds an admin-only role check */}
-          <Route path="/admin" element={<AdminPage />} />
+          {/* Only for role ADMIN */}
+          <Route element={<RequireAdmin />}>
+            <Route path="/admin" element={<AdminPage />} />
+          </Route>
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />

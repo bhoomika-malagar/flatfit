@@ -36,9 +36,11 @@ export function signParams(params: Record<string, string | number>, apiSecret: s
     .digest('hex');
 }
 
-export function createUploadSignature(userId: string, kind: 'listing' | 'avatar') {
+const FOLDERS = { listing: 'listings', avatar: 'avatars', verification: 'verifications' } as const;
+
+export function createUploadSignature(userId: string, kind: keyof typeof FOLDERS) {
   const timestamp = Math.round(Date.now() / 1000); // Cloudinary rejects signatures older than 1 hour
-  const folder = `flatfit/${kind === 'avatar' ? 'avatars' : 'listings'}/${userId}`;
+  const folder = `flatfit/${FOLDERS[kind]}/${userId}`;
   return {
     cloudName: env.CLOUDINARY_CLOUD_NAME!,
     apiKey: env.CLOUDINARY_API_KEY!,

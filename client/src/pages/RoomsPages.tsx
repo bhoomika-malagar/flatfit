@@ -8,6 +8,7 @@ import { Avatar, Chip, PageTitle, RoomArt } from '@/components/app/bits';
 import { buttonClasses } from '@/components/ui/buttonClasses';
 import { Field } from '@/components/ui/Field';
 import { PhotoUploader } from '@/components/ui/PhotoUploader';
+import { ReportDialog } from '@/components/safety/ReportDialog';
 import { cld } from '@/lib/upload';
 import { ApiRequestError } from '@/lib/api';
 import { colorFor, formatDate, rupees } from '@/lib/profile';
@@ -335,6 +336,7 @@ export function RoomDetailPage() {
   const update = useUpdateListing(id ?? '');
   const del = useDeleteListing();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [reporting, setReporting] = useState(false);
 
   if (isPending) return <AppShell>Loading…</AppShell>;
   if (isError || !l)
@@ -465,9 +467,26 @@ export function RoomDetailPage() {
                 )}
               </div>
             ) : (
-              <Link to="/matches" className={buttonClasses('primary', 'mt-6 w-full')}>
-                Like {l.owner.name} on Discover to chat
-              </Link>
+              <>
+                <Link to="/discover" className={buttonClasses('primary', 'mt-6 w-full')}>
+                  Like {l.owner.name.split(' ')[0]} on Discover to chat
+                </Link>
+                <button
+                  onClick={() => setReporting(true)}
+                  className={buttonClasses('ghost', 'mt-1 w-full text-sm')}
+                >
+                  Report this listing
+                </button>
+              </>
+            )}
+            {reporting && (
+              <ReportDialog
+                targetUserId={l.owner.id}
+                targetName={l.owner.name.split(' ')[0] ?? l.owner.name}
+                listingId={l.id}
+                onClose={() => setReporting(false)}
+                onBlocked={() => navigate('/rooms', { replace: true })}
+              />
             )}
           </div>
 

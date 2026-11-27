@@ -3,6 +3,7 @@ import { Navigate, Outlet, useLocation } from 'react-router';
 import { refreshSession } from '@/lib/api';
 import { useAuthStore } from '@/store/auth';
 import { Logo } from '../layout/SiteHeader';
+import { NotFoundPage } from '@/pages/NotFoundPage';
 
 /** On first load, try to restore the session from the refresh cookie. */
 export function AuthBootstrap({ children }: { children: ReactNode }) {
@@ -41,4 +42,13 @@ function FullPageLoader() {
       </div>
     </div>
   );
+}
+
+/**
+ * Use inside RequireAuth. Non-admins see a normal 404, so the page doesn't even reveal it exists.
+ * This is only for the UI: the real protection is requireRole('ADMIN') on the server.
+ */
+export function RequireAdmin() {
+  const role = useAuthStore((s) => s.user?.role);
+  return role === 'ADMIN' ? <Outlet /> : <NotFoundPage />;
 }

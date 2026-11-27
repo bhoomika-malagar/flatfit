@@ -55,7 +55,10 @@ export async function updateMyProfile(userId: string, data: UpdateProfileInput) 
 }
 
 export async function getProfile(userId: string) {
-  const profile = await prisma.profile.findUnique({ where: { userId }, include: withUser });
+  const profile = await prisma.profile.findFirst({
+    where: { userId, user: { isSuspended: false } },
+    include: withUser,
+  });
   if (!profile) throw ApiError.notFound('Profile not found');
   return toPublicProfile(profile);
 }

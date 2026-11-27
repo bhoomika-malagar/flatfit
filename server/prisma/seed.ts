@@ -10,6 +10,9 @@
  * Riya and Ananya have already liked the demo account, so liking them back on
  * Discover creates a match straight away. The demo account is already matched
  * with Meera, with a short chat and a meet-up request waiting.
+ *
+ * Admin login → admin@flatfit.demo / flatmate123
+ * Has two open reports and two ID verification requests waiting in the Admin panel.
  */
 import bcrypt from 'bcryptjs';
 import { prisma } from '../src/lib/prisma.js';
@@ -364,9 +367,45 @@ async function main() {
     },
   });
 
+  // ── Admin account + things waiting for review ──
+  const adminUser = await prisma.user.create({
+    data: {
+      email: `admin${DOMAIN}`,
+      name: 'FlatFit Admin',
+      passwordHash,
+      role: 'ADMIN',
+      isVerified: true,
+    },
+  });
+  await prisma.report.createMany({
+    data: [
+      {
+        reporterId: ids.ananya!,
+        targetUserId: ids.pooja!,
+        reason: 'SCAM',
+        details: 'Asked me to send a ₹5,000 "token amount" on UPI before showing the flat.',
+      },
+      {
+        reporterId: ids.kavya!,
+        targetUserId: ids.rahul!,
+        reason: 'FAKE_PROFILE',
+        details: 'Photos look like they are from a stock website.',
+      },
+    ],
+  });
+  // Stand-in document images (Cloudinary's public demo sample), since the seed can't upload
+  const sampleDoc = 'https://res.cloudinary.com/demo/image/upload/sample.jpg';
+  await prisma.verification.createMany({
+    data: [
+      { userId: ids.sneha!, docType: 'EMPLOYEE_ID', docPhotoUrl: sampleDoc },
+      { userId: ids.kavya!, docType: 'COLLEGE_ID', docPhotoUrl: sampleDoc },
+    ],
+  });
+
   console.log(`Removed ${removed.count} old demo accounts.`);
   console.log(`Created ${people.length} people and ${listings.length} rooms in Hubli.`);
   console.log(`Demo login: demo${DOMAIN} / ${PASSWORD}`);
+  console.log(`Admin login: ${adminUser.email} / ${PASSWORD}`);
 }
 
 main()

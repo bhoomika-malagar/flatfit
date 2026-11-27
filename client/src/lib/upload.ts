@@ -24,7 +24,10 @@ type Signature = {
  *  2. send the file straight to Cloudinary with it
  *  3. return the secure URL Cloudinary gives back (we save that, not the file)
  */
-export async function uploadImage(file: File, kind: 'listing' | 'avatar'): Promise<string> {
+export async function uploadImage(
+  file: File,
+  kind: 'listing' | 'avatar' | 'verification',
+): Promise<string> {
   const problem = checkImage(file);
   if (problem) throw new Error(problem);
 

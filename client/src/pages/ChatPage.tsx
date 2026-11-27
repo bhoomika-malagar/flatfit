@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
+import { ReportDialog } from '@/components/safety/ReportDialog';
 import { AppShell } from '@/components/app/AppShell';
 import { Avatar } from '@/components/app/bits';
 import { buttonClasses } from '@/components/ui/buttonClasses';
@@ -33,8 +34,10 @@ const dayTime = (iso: string) =>
 /** Chat list + one conversation. Every match is a conversation. */
 export function ChatPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { data: matches, isPending } = useMatches();
   const active = matches?.find((m) => m.id === id);
+  const [reporting, setReporting] = useState<{ userId: string; name: string } | null>(null);
 
   return (
     <AppShell wide>
@@ -63,7 +66,7 @@ export function ChatPage() {
         </aside>
 
         {active ? (
-          <Thread key={active.id} match={active} />
+          <Thread key={active.id} match={active} onReport={setReporting} />
         ) : id && !isPending ? (
           <div className="grid place-items-center p-10 text-center">
             <div>
@@ -85,6 +88,18 @@ export function ChatPage() {
           </div>
         )}
       </div>
+
+      {reporting && (
+        <ReportDialog
+          targetUserId={reporting.userId}
+          targetName={reporting.name}
+          onClose={() => setReporting(null)}
+          onBlocked={() => {
+            setReporting(null);
+            navigate('/chat', { replace: true });
+          }}
+        />
+      )}
     </AppShell>
   );
 }
@@ -135,7 +150,13 @@ function ConversationRow({ match: m, active }: { match: Match; active: boolean }
   );
 }
 
-function Thread({ match }: { match: Match }) {
+function Thread({
+  match,
+  onReport,
+}: {
+  match: Match;
+  onReport: (who: { userId: string; name: string }) => void;
+}) {
   const me = useAuthStore((s) => s.user)!;
   const other = match.other;
   const first = other.name.split(' ')[0] ?? other.name;
@@ -203,6 +224,12 @@ function Thread({ match }: { match: Match }) {
             {isTyping ? `${first} is typing…` : `${match.score}% lifestyle fit`}
           </p>
         </div>
+        <button
+          onClick={() => onReport({ userId: other.userId, name: first })}
+          className="rounded-pill px-3 py-1.5 text-sm font-semibold text-ink-soft hover:bg-paper hover:text-ink"
+        >
+          Report or block
+        </button>
       </header>
 
       <MeetupBar matchId={match.id} otherName={first} />

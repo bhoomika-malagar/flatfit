@@ -26,9 +26,11 @@ const ORDER: Record<ListingQuery['sort'], Prisma.ListingOrderByWithRelationInput
  * Search with filters + OFFSET pagination.
  * We build the WHERE clause only from filters that were actually sent.
  */
-export async function searchListings(q: ListingQuery) {
+export async function searchListings(q: ListingQuery, hiddenOwnerIds: string[] = []) {
   const where: Prisma.ListingWhereInput = {
     status: 'ACTIVE',
+    owner: { isSuspended: false },
+    ...(hiddenOwnerIds.length && { ownerId: { notIn: hiddenOwnerIds } }),
     ...(q.city && { city: { equals: q.city, mode: 'insensitive' } }),
     ...(q.type && { type: q.type }),
     ...(q.bhk && { bhk: q.bhk }),

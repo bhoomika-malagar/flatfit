@@ -5,7 +5,7 @@
 //   Stage 4 → Swipe, Match
 //   Stage 5 → Message, MeetupRequest (a match IS the conversation)
 //   Stage 6 → photos on Profile and Listing (Cloudinary)
-//   Stage 7 → Report, Block, Verification
+//   Stage 7 → Report, Block, Verification, User.isSuspended
 
 generator client {
   provider            = "prisma-client"
@@ -37,6 +37,7 @@ model User {
   role         Role     @default(USER)
   intent       Intent   @default(NEED_ROOM)
   isVerified   Boolean  @default(false)
+  isSuspended  Boolean  @default(false) // Stage 7: set by an admin; can't log in
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -51,6 +52,14 @@ model User {
 
   messagesSent    Message[]
   meetupsProposed MeetupRequest[]
+
+  reportsMade           Report[]       @relation("ReportsMade")
+  reportsReceived       Report[]       @relation("ReportsReceived")
+  reportsResolved       Report[]       @relation("ReportsResolved")
+  blocksMade            Block[]        @relation("BlocksMade")
+  blockedBy             Block[]        @relation("BlockedBy")
+  verifications         Verification[] @relation("Verifications")
+  verificationsReviewed Verification[] @relation("VerificationsReviewed")
 
   @@map("users")
 }
@@ -214,7 +223,8 @@ model Listing {
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
-  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  owner   User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  reports Report[]
 
   /// Composite index matching the most common search:
   /// WHERE city = ? AND status = 'ACTIVE' AND rent <= ?
@@ -310,4 +320,93 @@ model MeetupRequest {
 
   @@index([matchId])
   @@map("meetup_requests")
+}
+
+// ─────────────── Stage 7: trust and safety ───────────────
+
+enum ReportReason {
+  FAKE_PROFILE
+  SCAM // e.g. asked for a deposit before meeting
+  HARASSMENT
+  INAPPROPRIATE
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  RESOLVED // action taken (e.g. user suspended)
+  DISMISSED // reviewed, no action needed
+}
+
+/// A user reports another user (optionally about one of their listings).
+/// resolvedBy + resolvedAt + resolution form the audit trail of what the admin did.
+model Report {
+  id           String       @id @default(uuid())
+  reporterId   String
+  targetUserId String
+  listingId    String?
+  reason       ReportReason
+  details      String       @default("")
+  status       ReportStatus @default(OPEN)
+  resolution   String? // admin's note
+  resolvedById String?
+  resolvedAt   DateTime?
+  createdAt    DateTime     @default(now())
+
+  reporter   User     @relation("ReportsMade", fields: [reporterId], references: [id], onDelete: Cascade)
+  target     User     @relation("ReportsReceived", fields: [targetUserId], references: [id], onDelete: Cascade)
+  listing    Listing? @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  resolvedBy User?    @relation("ReportsResolved", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([targetUserId])
+  @@map("reports")
+}
+
+/// "I never want to see or hear from this person." One row per pair, in one direction.
+/// The composite primary key makes blocking the same person twice impossible.
+model Block {
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+
+  blocker User @relation("BlocksMade", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("BlockedBy", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("blocks")
+}
+
+enum DocType {
+  COLLEGE_ID
+  EMPLOYEE_ID
+  GOVT_ID
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// An ID check request. Privacy: we never store ID numbers. The document photo is only
+/// kept until an admin decides, then the URL is cleared; only the outcome stays.
+model Verification {
+  id           String             @id @default(uuid())
+  userId       String
+  docType      DocType
+  docPhotoUrl  String? // cleared after review
+  status       VerificationStatus @default(PENDING)
+  note         String? // reason shown to the user if rejected
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime           @default(now())
+
+  user       User  @relation("Verifications", fields: [userId], references: [id], onDelete: Cascade)
+  reviewedBy User? @relation("VerificationsReviewed", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([userId])
+  @@map("verifications")
 }

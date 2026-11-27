@@ -13,6 +13,14 @@ import { useAuthStore } from '@/store/auth';
 import { useLogout } from '@/hooks/useAuth';
 import { useMyProfile, useUpdateProfile } from '@/hooks/useProfile';
 import { uploadImage } from '@/lib/upload';
+import {
+  DOC_TYPES,
+  useBlocked,
+  useMyVerification,
+  useRequestVerification,
+  useUnblock,
+  type DocType,
+} from '@/hooks/useSafety';
 
 /** Your own profile. GET / PATCH /api/profiles/me */
 export function ProfilePage() {
@@ -87,7 +95,7 @@ export function ProfilePage() {
         <div className="space-y-8">
           {profile && <HowYouLive profile={profile} />}
 
-          {user.isVerified && (
+          {user.isVerified ? (
             <section className="flex flex-wrap items-center gap-4 rounded-[24px] border-2 border-ink bg-sky/40 p-6">
               <VerifiedTick className="size-10" />
               <div className="flex-1">
@@ -97,7 +105,11 @@ export function ProfilePage() {
                 </p>
               </div>
             </section>
+          ) : (
+            <GetVerified />
           )}
+
+          <BlockedPeople />
 
           <AccountSettings />
         </div>
@@ -467,5 +479,124 @@ function ProfilePhotoButtons({ profile }: { profile: Profile }) {
         </p>
       )}
     </div>
+  );
+}
+
+/**
+ * Verification request: upload a photo of an ID, an admin reviews it.
+ * The photo is deleted from our records once a decision is made.
+ */
+function GetVerified() {
+  const { data: current, isPending } = useMyVerification();
+  const request = useRequestVerification();
+  const [docType, setDocType] = useState<DocType>('COLLEGE_ID');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (isPending) return null;
+
+  async function onPick(file: File | undefined) {
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const url = await uploadImage(file, 'verification');
+      await request.mutateAsync({ docType, docPhotoUrl: url });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Upload failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (current?.status === 'PENDING') {
+    return (
+      <section className="rounded-[24px] border-2 border-ink bg-butter/40 p-6">
+        <h2 className="font-display text-2xl">Your ID is being checked</h2>
+        <p className="mt-1 text-sm text-ink-soft">
+          We usually review requests within a day. You'll get the verified badge as soon as it's
+          approved.
+        </p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="rounded-[24px] border-2 border-ink bg-white p-6">
+      <h2 className="font-display text-2xl">Get the verified badge</h2>
+      <p className="mt-1 text-sm text-ink-soft">
+        Verified people get more matches. Upload a photo of an ID with your name and face. Cover any
+        ID number: we never need it, and the photo is deleted after review.
+      </p>
+      {current?.status === 'REJECTED' && (
+        <p className="mt-3 rounded-xl border-2 border-tomato bg-tomato/10 px-3 py-2 text-sm">
+          Your last request wasn't approved{current.note ? `: ${current.note}` : '.'} You can try
+          again.
+        </p>
+      )}
+      <div className="mt-4 flex flex-wrap items-end gap-3">
+        <label className="text-sm font-semibold">
+          Document
+          <select
+            value={docType}
+            onChange={(e) => setDocType(e.target.value as DocType)}
+            className="mt-1 block rounded-xl border-2 border-ink bg-white px-3 py-2 font-normal"
+          >
+            {DOC_TYPES.map((d) => (
+              <option key={d.value} value={d.value}>
+                {d.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label
+          className={buttonClasses(
+            'primary',
+            `cursor-pointer px-5 py-2 ${busy ? 'opacity-60' : ''}`,
+          )}
+        >
+          {busy ? 'Uploading…' : 'Upload a photo of it'}
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="sr-only"
+            disabled={busy}
+            onChange={(e) => void onPick(e.target.files?.[0])}
+          />
+        </label>
+      </div>
+      {error && (
+        <p role="alert" className="mt-3 text-sm font-semibold text-tomato-deep">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function BlockedPeople() {
+  const { data: blocked } = useBlocked();
+  const unblock = useUnblock();
+  if (!blocked?.length) return null;
+  return (
+    <section className="rounded-[24px] border-2 border-ink bg-white p-6">
+      <h2 className="font-display text-2xl">Blocked people</h2>
+      <p className="mt-1 text-sm text-ink-soft">They can't see you, like you or message you.</p>
+      <ul className="mt-4 divide-y divide-ink/15">
+        {blocked.map((b) => (
+          <li key={b.userId} className="flex items-center gap-3 py-3">
+            <Avatar name={b.name} color={colorFor(b.userId)} size={36} photoUrl={b.photoUrl} />
+            <span className="flex-1 font-semibold">{b.name}</span>
+            <button
+              onClick={() => unblock.mutate(b.userId)}
+              disabled={unblock.isPending}
+              className={buttonClasses('outline', 'px-4 py-1.5 text-sm')}
+            >
+              Unblock
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

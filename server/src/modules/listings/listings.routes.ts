@@ -9,6 +9,7 @@ import {
 } from './listings.schemas.js';
 import * as listings from './listings.service.js';
 import { fitWithOwners } from '../matching/matching.service.js';
+import { hiddenUserIds } from '../safety/safety.service.js';
 
 /** Adds `fit` (your compatibility with the owner) to each listing; null for your own. */
 async function withFit<T extends { ownerId: string }>(viewerId: string, items: T[]) {
@@ -25,7 +26,7 @@ listingsRouter.use(requireAuth);
 // GET /api/listings?city=Hubli&maxRent=10000&sort=rent_asc&page=1
 listingsRouter.get('/', async (req, res) => {
   const query = listingQuerySchema.parse(req.query); // invalid query → 400 via errorHandler
-  const page = await listings.searchListings(query);
+  const page = await listings.searchListings(query, await hiddenUserIds(req.user!.id));
   sendSuccess(res, { ...page, items: await withFit(req.user!.id, page.items) });
 });
 

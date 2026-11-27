@@ -38,7 +38,10 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
           </Link>
 
           <nav aria-label="Main" className="hidden flex-1 md:flex">
-            {nav.map((n) => (
+            {[
+              ...nav,
+              ...(user?.role === 'ADMIN' ? [{ to: '/admin', label: 'Admin', icon: '' }] : []),
+            ].map((n) => (
               <NavLink
                 key={n.to}
                 to={n.to}
