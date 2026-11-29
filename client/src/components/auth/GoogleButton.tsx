@@ -92,6 +92,11 @@ export function GoogleButton({
   if (!CLIENT_ID) return null;
   return (
     <div>
+      <div className="my-6 flex items-center gap-3 text-sm text-ink-soft" aria-hidden="true">
+        <span className="h-px flex-1 bg-ink/20" />
+        or
+        <span className="h-px flex-1 bg-ink/20" />
+      </div>
       <div ref={ref} className="flex min-h-11 w-full justify-center" />
       {google.isPending && (
         <p className="mt-2 text-center text-sm text-ink-soft">Signing you in…</p>
@@ -101,11 +106,6 @@ export function GoogleButton({
           {error}
         </p>
       )}
-      <div className="my-6 flex items-center gap-3 text-sm text-ink-soft" aria-hidden="true">
-        <span className="h-px flex-1 bg-ink/20" />
-        or with email
-        <span className="h-px flex-1 bg-ink/20" />
-      </div>
     </div>
   );
 }

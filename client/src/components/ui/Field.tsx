@@ -7,7 +7,7 @@ type FieldProps = ComponentProps<'input'> & { label: string; hint?: string; erro
  * Works with React Hook Form: <Field {...register('email')} />
  * (In React 19, `ref` is a normal prop, so no forwardRef needed.)
  *
- * Password fields get a Show/Hide button, so people can check what they typed.
+ * Password fields get an eye button (show/hide), so people can check what they typed.
  */
 export function Field({ label, hint, error, id, type, className = '', ...input }: FieldProps) {
   const inputId = id ?? input.name;
@@ -26,7 +26,7 @@ export function Field({ label, hint, error, id, type, className = '', ...input }
           type={isPassword && visible ? 'text' : type}
           className={`w-full rounded-xl border-2 bg-white px-4 py-3 text-[15px] transition-shadow outline-none focus:shadow-[0_0_0_3px_var(--color-sky)] ${
             error ? 'border-tomato' : 'border-ink'
-          } ${isPassword ? 'pr-20' : ''} ${className}`}
+          } ${isPassword ? 'pr-12' : ''} ${className}`}
           aria-invalid={!!error}
           aria-describedby={error || hint ? noteId : undefined}
           {...input}
@@ -36,11 +36,11 @@ export function Field({ label, hint, error, id, type, className = '', ...input }
             type="button"
             onClick={() => setVisible((v) => !v)}
             aria-label={visible ? 'Hide password' : 'Show password'}
+            title={visible ? 'Hide password' : 'Show password'}
             aria-pressed={visible}
-            className="absolute inset-y-0 right-2 my-auto flex h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-ink-soft hover:bg-paper hover:text-ink"
+            className="absolute inset-y-0 right-2 my-auto grid size-9 place-items-center rounded-lg text-ink-soft hover:bg-paper hover:text-ink"
           >
             <EyeIcon open={!visible} />
-            {visible ? 'Hide' : 'Show'}
           </button>
         )}
       </div>

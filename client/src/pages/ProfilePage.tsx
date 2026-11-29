@@ -36,8 +36,12 @@ export function ProfilePage() {
 
   return (
     <AppShell>
-      <div className="grid gap-8 lg:grid-cols-[1fr_1.3fr]">
-        <section className="h-fit rounded-[28px] border-2 border-ink bg-white">
+      {/*
+        Phones: profile → how you live → account, in one column.
+        Wide screens: profile and account stacked on the left, how you live on the right.
+      */}
+      <div className="grid items-start gap-8 lg:grid-cols-[1fr_1.3fr]">
+        <section className="h-fit rounded-[28px] border-2 border-ink bg-white lg:col-start-1 lg:row-start-1">
           <div className="grid-paper rounded-t-[26px] border-b-2 border-ink bg-butter/60 px-6 pt-8 pb-6">
             <div className="flex items-end gap-4">
               <Avatar
@@ -95,9 +99,11 @@ export function ProfilePage() {
           </div>
         </section>
 
-        <div className="space-y-8">
+        <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
           {profile && <HowYouLive profile={profile} />}
+        </div>
 
+        <div className="space-y-8 lg:col-start-1 lg:row-start-2">
           {user.isVerified ? (
             <section className="flex flex-wrap items-center gap-4 rounded-[24px] border-2 border-ink bg-sky/40 p-6">
               <VerifiedTick className="size-10" />
@@ -336,6 +342,12 @@ function AccountSettings() {
             {hasPassword ? 'Change password' : 'Set a password'}
           </button>
           {open === 'password' && <ChangePasswordForm hasPassword={hasPassword} />}
+        </li>
+        <li>
+          {/* The landing page stays reachable after login, like most apps' "About" link */}
+          <Link to="/" className="block w-full py-3 font-semibold hover:underline">
+            About FlatFit
+          </Link>
         </li>
         <li>
           <button

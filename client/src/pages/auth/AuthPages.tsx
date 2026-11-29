@@ -145,11 +145,7 @@ export function LoginPage() {
       <h1 className="font-display text-[44px] leading-none">Welcome back</h1>
       <p className="mt-3 text-ink-soft">Log in to see your matches and messages.</p>
 
-      <div className="mt-8">
-        <GoogleButton text="signin_with" next={safeNext(params.get('next'))} />
-      </div>
-
-      <form onSubmit={onSubmit} className="space-y-5" noValidate>
+      <form onSubmit={onSubmit} className="mt-8 space-y-5" noValidate>
         {params.get('reset') && (
           <p
             role="status"
@@ -185,6 +181,8 @@ export function LoginPage() {
           {isSubmitting ? 'Logging in…' : 'Log in'}
         </button>
       </form>
+
+      <GoogleButton text="signin_with" next={safeNext(params.get('next'))} />
 
       <p className="mt-8 text-center text-sm text-ink-soft">
         New to FlatFit?{' '}
@@ -228,11 +226,7 @@ export function SignupPage() {
         Then a three-minute quiz, and you'll see your first matches.
       </p>
 
-      <div className="mt-8">
-        <GoogleButton text="signup_with" intent={intent} />
-      </div>
-
-      <form onSubmit={onSubmit} className="space-y-5" noValidate>
+      <form onSubmit={onSubmit} className="mt-8 space-y-5" noValidate>
         <FormAlert message={errors.root?.message} />
         <fieldset>
           <legend className="mb-1.5 text-sm font-semibold">What are you looking for?</legend>
@@ -285,6 +279,8 @@ export function SignupPage() {
           We never show your phone number or email to other people.
         </p>
       </form>
+
+      <GoogleButton text="signup_with" intent={intent} />
 
       <p className="mt-8 text-center text-sm text-ink-soft">
         Already have an account?{' '}
@@ -348,6 +344,12 @@ export function VerifyEmailPage() {
         We sent a 6-digit code to <strong className="text-ink">{user?.email}</strong>. It works for
         10 minutes. Can't find it? Look in spam or promotions.
       </p>
+      {import.meta.env.DEV && (
+        <p className="mt-4 rounded-xl border-2 border-dashed border-ink/40 px-4 py-3 text-sm text-ink-soft">
+          Running FlatFit on your computer without email set up? The code is printed in the terminal
+          running <code>npm run dev</code>.
+        </p>
+      )}
 
       <form onSubmit={submit} className="mt-8 space-y-5" noValidate>
         <FormAlert message={error ?? undefined} />
