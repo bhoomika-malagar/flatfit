@@ -10,7 +10,16 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
   DATABASE_URL: z.string().url(),
-  CLIENT_URL: z.string().url().default('http://localhost:5173'),
+  // Website address(es) allowed to call the API. Several? Separate with commas.
+  CLIENT_URL: z
+    .string()
+    .default('http://localhost:5173')
+    .transform((v) => v.split(',').map((u) => u.trim().replace(/\/$/, '')))
+    .pipe(z.array(z.url()).min(1)),
+
+  // How many proxies sit in front of the API (Vercel + Render = 2), so we can read
+  // the visitor's real IP for rate limiting. 0 locally.
+  TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
 
   // Auth (Stage 1)
   JWT_ACCESS_SECRET: z.string().min(32, 'Use at least 32 random characters'),
@@ -32,7 +41,12 @@ const envSchema = z.object({
   GOOGLE_CLIENT_ID: z.string().min(1).optional(),
 });
 
-const parsed = envSchema.safeParse(process.env);
+const parsed = envSchema
+  .refine((e) => e.NODE_ENV !== 'production' || !e.JWT_ACCESS_SECRET.startsWith('change-me'), {
+    path: ['JWT_ACCESS_SECRET'],
+    message: 'Set a real random secret in production',
+  })
+  .safeParse(process.env);
 
 if (!parsed.success) {
   console.error('Invalid environment variables:', z.flattenError(parsed.error).fieldErrors);

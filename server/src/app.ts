@@ -14,6 +14,8 @@ import { errorHandler, notFound } from './middleware/errorHandler.js';
  */
 export function createApp() {
   const app = express();
+  // Behind Vercel and Render, req.ip would be the proxy's address without this
+  app.set('trust proxy', env.TRUST_PROXY);
 
   // Middleware runs top to bottom, in this order, for every request
   app.use(helmet()); // secure HTTP headers
@@ -22,6 +24,11 @@ export function createApp() {
   app.use(cookieParser()); // read cookies (refresh tokens in Stage 1)
   if (env.NODE_ENV !== 'test') app.use(morgan('dev')); // request logs
 
+  // API answers are personal (your matches, your chats): never let a CDN or browser cache them
+  app.use('/api', (_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
   app.use('/api', apiRouter);
 
   // These two must come last

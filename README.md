@@ -13,6 +13,7 @@ FlatFit is a flatmate-matching platform for Indian cities. Most rental apps matc
 **Database:** PostgreSQL 16, Prisma 7
 **Services:** Cloudinary (photos), Brevo (email), Google Identity Services (sign-in), Leaflet + OpenStreetMap (maps)
 **Tooling:** ESLint, Prettier, Vitest, Supertest, Docker Compose, GitHub Actions
+**Hosting:** Vercel (website), Render (API), Neon (PostgreSQL)
 
 ## Progress
 
@@ -25,7 +26,7 @@ FlatFit is a flatmate-matching platform for Indian cities. Most rental apps matc
 - [x] Stage 6: Photos for rooms and profiles (Cloudinary signed uploads)
 - [x] Stage 7: Trust and safety: reports, blocks, ID verification, admin panel with RBAC and audit trail
 - [x] Stage 8: Email verification, Google sign-in, all Indian cities, room maps with location privacy, anti-spam and anti-scam checks
-- [ ] Stage 9: Deployment
+- [ ] Stage 9: Deployment on Vercel, Render and Neon (guide: [`docs/stages/STAGE-9.md`](docs/stages/STAGE-9.md))
 
 ## Run it locally
 

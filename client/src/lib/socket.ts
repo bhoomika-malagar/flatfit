@@ -19,8 +19,11 @@ export function connectSocket() {
   if (!token) return null;
   if (socket) return socket;
 
-  // Same origin: Vite proxies /socket.io to the API in development
-  socket = io({ auth: { token }, transports: ['websocket', 'polling'] });
+  // Locally: same origin (Vite proxies /socket.io to the API).
+  // Live: straight to Render, because Vercel's /api forwarding can't carry WebSockets.
+  // That's fine here: the socket logs in with the access token, not the cookie.
+  const url = import.meta.env.VITE_SOCKET_URL as string | undefined;
+  socket = io(url || undefined, { auth: { token }, transports: ['websocket', 'polling'] });
 
   socket.on('connect_error', async (err) => {
     if (err.message !== 'UNAUTHORIZED' || !socket) return;

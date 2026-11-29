@@ -8,15 +8,15 @@ export const REFRESH_COOKIE = 'ff_refresh';
 /**
  * httpOnly  → JavaScript can't read it, so an XSS bug can't steal it
  * secure    → only sent over HTTPS (in production)
- * sameSite  → 'lax' locally (same origin via Vite proxy);
- *             'none' in production because the frontend (Vercel) and API (Render)
- *             are on different sites. 'none' requires secure.
+ * sameSite  → 'lax': the browser only sends it from our own site. This works in
+ *             production too, because Vercel forwards /api to Render, so to the
+ *             browser the website and the API are the same site.
  * path      → only sent to /api/auth/*, not to every API call
  */
 const cookieOptions: CookieOptions = {
   httpOnly: true,
   secure: isProduction,
-  sameSite: isProduction ? 'none' : 'lax',
+  sameSite: 'lax',
   path: '/api/auth',
   maxAge: env.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000,
 };
