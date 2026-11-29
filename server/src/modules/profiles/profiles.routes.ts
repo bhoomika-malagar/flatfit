@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from 'express';
-import { requireAuth } from '../../middleware/auth.js';
+import { requireActiveUser, requireAuth } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
 import { sendSuccess } from '../../utils/response.js';
 import { updateProfileSchema, upsertProfileSchema } from './profiles.schemas.js';
@@ -10,7 +10,7 @@ import * as profiles from './profiles.service.js';
  * Every profile route needs a logged-in user.
  */
 export const profilesRouter = Router();
-profilesRouter.use(requireAuth);
+profilesRouter.use(requireAuth, requireActiveUser);
 
 profilesRouter.get('/me', async (req: Request, res: Response) => {
   sendSuccess(res, { profile: await profiles.getMyProfile(req.user!.id) });

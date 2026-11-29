@@ -6,6 +6,7 @@
 //   Stage 5 → Message, MeetupRequest (a match IS the conversation)
 //   Stage 6 → photos on Profile and Listing (Cloudinary)
 //   Stage 7 → Report, Block, Verification, User.isSuspended
+//   Stage 8 → email OTP, Google sign-in, room location, last active
 
 generator client {
   provider            = "prisma-client"
@@ -32,7 +33,10 @@ enum Intent {
 model User {
   id           String   @id @default(uuid())
   email        String   @unique // unique index: fast lookup at login + no duplicate accounts
-  passwordHash String // never the password itself
+  passwordHash  String? // never the password itself; null for Google-only accounts
+  googleId      String? @unique // Google's stable user id (the token's "sub")
+  emailVerified Boolean @default(false) // set by the OTP code or by Google
+  lastActiveAt  DateTime @default(now()) // updated on login / token refresh
   name         String
   role         Role     @default(USER)
   intent       Intent   @default(NEED_ROOM)
@@ -60,6 +64,7 @@ model User {
   blockedBy             Block[]        @relation("BlockedBy")
   verifications         Verification[] @relation("Verifications")
   verificationsReviewed Verification[] @relation("VerificationsReviewed")
+  emailCodes            EmailCode[]
 
   @@map("users")
 }
@@ -217,6 +222,10 @@ model Listing {
   furnishing    Furnishing
   amenities     String[]      @default([])
   photos        String[]      @default([]) // Stage 6: Cloudinary URLs, first = cover
+  addressLine   String? // Stage 8: exact address, shown only to the owner and their matches
+  pincode       String?
+  latitude      Float?
+  longitude     Float?
   availableFrom DateTime
   status        ListingStatus @default(ACTIVE)
   isBoosted     Boolean       @default(false) // paid "featured" placement (Stage 7)
@@ -409,4 +418,28 @@ model Verification {
   @@index([status, createdAt])
   @@index([userId])
   @@map("verifications")
+}
+
+// ─────────────── Stage 8: email codes (OTP) ───────────────
+
+enum CodePurpose {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+/// A one-time 6-digit code sent by email. Only a hash is stored, like a password.
+model EmailCode {
+  id         String      @id @default(uuid())
+  userId     String
+  purpose    CodePurpose
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int         @default(0) // wrong guesses; locked after 5
+  consumedAt DateTime? // used codes can't be reused
+  createdAt  DateTime    @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@map("email_codes")
 }

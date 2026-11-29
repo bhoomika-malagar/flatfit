@@ -1,3 +1,4 @@
+import { needsPaymentWarning } from '@/lib/safety';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ReportDialog } from '@/components/safety/ReportDialog';
@@ -273,17 +274,29 @@ function Thread({
                     Delete
                   </button>
                 )}
-                <p
-                  className={`max-w-[75%] rounded-2xl border-2 border-ink px-4 py-2.5 leading-snug break-words ${
-                    mine ? 'rounded-br-md bg-sky' : 'rounded-bl-md bg-white'
-                  } ${m.deletedAt ? 'italic text-ink-soft' : ''}`}
-                >
-                  {m.deletedAt ? 'Message deleted' : m.body}
-                  <span className="mt-1 block text-right text-[11px] text-ink-soft">
-                    {time(m.createdAt)}
-                    {mine && m.id === lastMine?.id && m.readAt && ', seen'}
-                  </span>
-                </p>
+                <div className="flex max-w-[75%] flex-col">
+                  <p
+                    className={`rounded-2xl border-2 border-ink px-4 py-2.5 leading-snug break-words ${
+                      mine ? 'rounded-br-md bg-sky' : 'rounded-bl-md bg-white'
+                    } ${m.deletedAt ? 'italic text-ink-soft' : ''}`}
+                  >
+                    {m.deletedAt ? 'Message deleted' : m.body}
+                    <span className="mt-1 block text-right text-[11px] text-ink-soft">
+                      {time(m.createdAt)}
+                      {mine && m.id === lastMine?.id && m.readAt && ', seen'}
+                    </span>
+                  </p>
+                  {/* Rental scams usually start with "pay a token amount to block the room" */}
+                  {!mine && !m.deletedAt && needsPaymentWarning(m.body) && (
+                    <p
+                      role="note"
+                      className="mt-1.5 rounded-xl border-2 border-ink bg-butter px-3 py-2 text-xs leading-snug"
+                    >
+                      <strong>Asked to pay?</strong> Visit the flat and meet in person before you
+                      send any money. If something feels off, report it from the menu above.
+                    </p>
+                  )}
+                </div>
               </div>
             );
           })

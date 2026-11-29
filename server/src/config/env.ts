@@ -22,6 +22,14 @@ const envSchema = z.object({
   CLOUDINARY_CLOUD_NAME: z.string().min(1).optional(),
   CLOUDINARY_API_KEY: z.string().min(1).optional(),
   CLOUDINARY_API_SECRET: z.string().min(1).optional(),
+
+  // Email (Stage 8). Without BREVO_API_KEY, codes are printed in the server terminal instead.
+  BREVO_API_KEY: z.string().min(1).optional(),
+  MAIL_FROM_EMAIL: z.string().email().optional(),
+  MAIL_FROM_NAME: z.string().default('FlatFit'),
+
+  // Continue with Google (Stage 8). Without it the Google button is hidden.
+  GOOGLE_CLIENT_ID: z.string().min(1).optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

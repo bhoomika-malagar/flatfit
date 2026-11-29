@@ -38,3 +38,52 @@ export function useLogout() {
     },
   });
 }
+
+export function useVerifyEmail() {
+  const setSession = useAuthStore((s) => s.setSession);
+  return useMutation({
+    mutationFn: (code: string) =>
+      api<{ user: SessionResponse['user'] }>('/auth/verify-email', {
+        method: 'POST',
+        body: { code },
+      }),
+    onSuccess: ({ user }) => setSession(user, useAuthStore.getState().accessToken!),
+  });
+}
+
+export function useResendCode() {
+  return useMutation({
+    mutationFn: () => api<void>('/auth/verify-email/send', { method: 'POST' }),
+  });
+}
+
+export function useForgotPassword() {
+  return useMutation({
+    mutationFn: (email: string) =>
+      api<{ message: string }>('/auth/forgot-password', {
+        method: 'POST',
+        body: { email },
+        auth: false,
+      }),
+  });
+}
+
+export function useResetPassword() {
+  return useMutation({
+    mutationFn: (input: { email: string; code: string; newPassword: string }) =>
+      api<void>('/auth/reset-password', { method: 'POST', body: input, auth: false }),
+  });
+}
+
+export function useGoogleLogin() {
+  const setSession = useAuthStore((s) => s.setSession);
+  return useMutation({
+    mutationFn: (input: { credential: string; intent: 'NEED_ROOM' | 'HAVE_ROOM' }) =>
+      api<SessionResponse & { isNew: boolean }>('/auth/google', {
+        method: 'POST',
+        body: input,
+        auth: false,
+      }),
+    onSuccess: ({ user, accessToken }) => setSession(user, accessToken),
+  });
+}

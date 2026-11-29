@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import {
   useForm,
@@ -13,8 +13,26 @@ import { buttonClasses } from '@/components/ui/buttonClasses';
 import { Field } from '@/components/ui/Field';
 import { FLATS, FLATS_ORDER } from '@/lib/flats';
 import { ApiRequestError } from '@/lib/api';
-import { loginSchema, signupSchema, type LoginValues, type SignupValues } from '@/lib/validation';
-import { useLogin, useSignup } from '@/hooks/useAuth';
+import {
+  codeField,
+  loginSchema,
+  resetPasswordSchema,
+  signupSchema,
+  type LoginValues,
+  type ResetPasswordValues,
+  type SignupValues,
+} from '@/lib/validation';
+import {
+  useForgotPassword,
+  useLogin,
+  useLogout,
+  useResendCode,
+  useResetPassword,
+  useSignup,
+  useVerifyEmail,
+} from '@/hooks/useAuth';
+import { GoogleButton } from '@/components/auth/GoogleButton';
+import { useAuthStore } from '@/store/auth';
 
 /** Split layout: brand panel on the left, form on the right. */
 function AuthLayout({ children }: { children: ReactNode }) {
@@ -127,7 +145,19 @@ export function LoginPage() {
       <h1 className="font-display text-[44px] leading-none">Welcome back</h1>
       <p className="mt-3 text-ink-soft">Log in to see your matches and messages.</p>
 
-      <form onSubmit={onSubmit} className="mt-8 space-y-5" noValidate>
+      <div className="mt-8">
+        <GoogleButton text="signin_with" next={safeNext(params.get('next'))} />
+      </div>
+
+      <form onSubmit={onSubmit} className="space-y-5" noValidate>
+        {params.get('reset') && (
+          <p
+            role="status"
+            className="rounded-xl border-2 border-ink bg-mint/40 px-4 py-3 text-sm font-semibold"
+          >
+            Password changed. Log in with your new one.
+          </p>
+        )}
         <FormAlert message={errors.root?.message} />
         <Field
           label="Email"
@@ -143,6 +173,14 @@ export function LoginPage() {
           error={errors.password?.message}
           {...register('password')}
         />
+        <div className="-mt-2 text-right">
+          <Link
+            to="/forgot-password"
+            className="text-sm font-semibold underline underline-offset-4"
+          >
+            Forgot password?
+          </Link>
+        </div>
         <button disabled={isSubmitting} className={buttonClasses('primary', 'w-full')}>
           {isSubmitting ? 'Logging in…' : 'Log in'}
         </button>
@@ -177,7 +215,7 @@ export function SignupPage() {
   const onSubmit = handleSubmit(async (values) => {
     try {
       await signup.mutateAsync(values);
-      navigate('/onboarding', { replace: true });
+      navigate('/verify-email', { replace: true });
     } catch (err) {
       applyServerError(err, setError);
     }
@@ -190,7 +228,11 @@ export function SignupPage() {
         Then a three-minute quiz, and you'll see your first matches.
       </p>
 
-      <form onSubmit={onSubmit} className="mt-8 space-y-5" noValidate>
+      <div className="mt-8">
+        <GoogleButton text="signup_with" intent={intent} />
+      </div>
+
+      <form onSubmit={onSubmit} className="space-y-5" noValidate>
         <FormAlert message={errors.root?.message} />
         <fieldset>
           <legend className="mb-1.5 text-sm font-semibold">What are you looking for?</legend>
@@ -246,6 +288,228 @@ export function SignupPage() {
 
       <p className="mt-8 text-center text-sm text-ink-soft">
         Already have an account?{' '}
+        <Link to="/login" className="font-semibold text-ink underline underline-offset-4">
+          Log in
+        </Link>
+      </p>
+    </AuthLayout>
+  );
+}
+
+/** Tells people who signed up with an email where their code went, and checks it. */
+export function VerifyEmailPage() {
+  const navigate = useNavigate();
+  const user = useAuthStore((s) => s.user);
+  const verify = useVerifyEmail();
+  const resend = useResendCode();
+  const logout = useLogout();
+  const [code, setCode] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [resent, setResent] = useState(false);
+
+  if (user?.emailVerified) {
+    return (
+      <AuthLayout>
+        <h1 className="font-display text-[44px] leading-none">Email confirmed</h1>
+        <p className="mt-3 text-ink-soft">You're all set.</p>
+        <Link to="/discover" className={buttonClasses('primary', 'mt-8 w-full')}>
+          Go to FlatFit
+        </Link>
+      </AuthLayout>
+    );
+  }
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const parsed = codeField.safeParse(code);
+    if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? 'Check this field');
+    setError(null);
+    verify.mutate(parsed.data, {
+      onSuccess: () => navigate('/onboarding', { replace: true }),
+      onError: (err) => setError(err.message),
+    });
+  };
+
+  const sendAgain = () => {
+    setResent(false);
+    resend.mutate(undefined, {
+      onSuccess: () => {
+        setResent(true);
+        setError(null);
+      },
+      onError: (err) => setError(err.message),
+    });
+  };
+
+  return (
+    <AuthLayout>
+      <h1 className="font-display text-[44px] leading-none">Check your inbox</h1>
+      <p className="mt-3 text-ink-soft">
+        We sent a 6-digit code to <strong className="text-ink">{user?.email}</strong>. It works for
+        10 minutes. Can't find it? Look in spam or promotions.
+      </p>
+
+      <form onSubmit={submit} className="mt-8 space-y-5" noValidate>
+        <FormAlert message={error ?? undefined} />
+        {resent && (
+          <p
+            role="status"
+            className="rounded-xl border-2 border-ink bg-mint/40 px-4 py-3 text-sm font-semibold"
+          >
+            A new code is on its way.
+          </p>
+        )}
+        <Field
+          id="code"
+          label="Verification code"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={6}
+          placeholder="123456"
+          className="text-center font-display text-3xl tracking-[0.5em]"
+          value={code}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+        />
+        <button disabled={verify.isPending} className={buttonClasses('primary', 'w-full')}>
+          {verify.isPending ? 'Checking…' : 'Confirm email'}
+        </button>
+      </form>
+
+      <div className="mt-8 flex items-center justify-between text-sm">
+        <button
+          type="button"
+          onClick={sendAgain}
+          disabled={resend.isPending}
+          className="font-semibold underline underline-offset-4 disabled:opacity-50"
+        >
+          {resend.isPending ? 'Sending…' : 'Send a new code'}
+        </button>
+        <button
+          type="button"
+          onClick={() => logout.mutate()}
+          className="text-ink-soft underline underline-offset-4"
+        >
+          Use a different account
+        </button>
+      </div>
+    </AuthLayout>
+  );
+}
+
+/** Two steps on one page: ask for a code, then use it to set a new password. */
+export function ForgotPasswordPage() {
+  const navigate = useNavigate();
+  const forgot = useForgotPassword();
+  const reset = useResetPassword();
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [emailInput, setEmailInput] = useState('');
+  const [emailError, setEmailError] = useState<string | null>(null);
+
+  const {
+    register,
+    handleSubmit,
+    setError,
+    setValue,
+    formState: { errors, isSubmitting },
+  } = useForm<ResetPasswordValues>({ resolver: zodResolver(resetPasswordSchema) });
+
+  const requestCode = (e: FormEvent) => {
+    e.preventDefault();
+    const parsed = loginSchema.shape.email.safeParse(emailInput.trim());
+    if (!parsed.success)
+      return setEmailError(parsed.error.issues[0]?.message ?? 'Check this field');
+    setEmailError(null);
+    forgot.mutate(parsed.data, {
+      onSuccess: () => {
+        setSentTo(parsed.data);
+        setValue('email', parsed.data);
+      },
+      onError: (err) => setEmailError(err.message),
+    });
+  };
+
+  const onReset = handleSubmit(async ({ email, code, newPassword }) => {
+    try {
+      await reset.mutateAsync({ email, code, newPassword });
+      navigate('/login?reset=1', { replace: true });
+    } catch (err) {
+      applyServerError(err, setError);
+    }
+  });
+
+  return (
+    <AuthLayout>
+      <h1 className="font-display text-[44px] leading-none">Reset your password</h1>
+
+      {!sentTo ? (
+        <>
+          <p className="mt-3 text-ink-soft">
+            Enter the email you signed up with and we'll send you a code.
+          </p>
+          <form onSubmit={requestCode} className="mt-8 space-y-5" noValidate>
+            <Field
+              id="email"
+              label="Email"
+              type="email"
+              autoComplete="email"
+              value={emailInput}
+              onChange={(e) => setEmailInput(e.target.value)}
+              error={emailError ?? undefined}
+            />
+            <button disabled={forgot.isPending} className={buttonClasses('primary', 'w-full')}>
+              {forgot.isPending ? 'Sending…' : 'Send code'}
+            </button>
+          </form>
+        </>
+      ) : (
+        <>
+          <p className="mt-3 text-ink-soft">
+            If <strong className="text-ink">{sentTo}</strong> has a FlatFit account, a code is on
+            its way. It works for 10 minutes.
+          </p>
+          <form onSubmit={onReset} className="mt-8 space-y-5" noValidate>
+            <FormAlert message={errors.root?.message} />
+            <input type="hidden" {...register('email')} />
+            <Field
+              label="Code from the email"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              placeholder="123456"
+              error={errors.code?.message}
+              {...register('code')}
+            />
+            <Field
+              label="New password"
+              type="password"
+              autoComplete="new-password"
+              hint="At least 8 characters, with one number"
+              error={errors.newPassword?.message}
+              {...register('newPassword')}
+            />
+            <Field
+              label="Type it again"
+              type="password"
+              autoComplete="new-password"
+              error={errors.confirm?.message}
+              {...register('confirm')}
+            />
+            <button disabled={isSubmitting} className={buttonClasses('primary', 'w-full')}>
+              {isSubmitting ? 'Saving…' : 'Set new password'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSentTo(null)}
+              className="w-full text-sm text-ink-soft underline underline-offset-4"
+            >
+              Use a different email
+            </button>
+          </form>
+        </>
+      )}
+
+      <p className="mt-8 text-center text-sm text-ink-soft">
+        Remembered it?{' '}
         <Link to="/login" className="font-semibold text-ink underline underline-offset-4">
           Log in
         </Link>

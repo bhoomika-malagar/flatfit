@@ -7,7 +7,7 @@ export const app = createApp();
 /** Wipe all data between tests so each test starts from a clean database. */
 export async function resetDb() {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE "verifications", "blocks", "reports", "meetup_requests", "messages", "matches", "swipes", "listings", "profiles", "refresh_tokens", "users" RESTART IDENTITY CASCADE',
+    'TRUNCATE TABLE "email_codes", "verifications", "blocks", "reports", "meetup_requests", "messages", "matches", "swipes", "listings", "profiles", "refresh_tokens", "users" RESTART IDENTITY CASCADE',
   );
 }
 
@@ -25,16 +25,20 @@ export function refreshCookie(res: request.Response) {
 }
 
 /** A complete, valid quiz + profile payload. Override fields per test. */
+/** An ISO date `days` from today, so test data never falls into the past. */
+export const daysFromNow = (days: number) =>
+  new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
 export const sampleProfile = {
   age: 22,
   gender: 'WOMAN',
   occupation: 'CS student',
   bio: 'Early riser, chai at 8.',
-  city: 'Hubli',
+  city: 'Hubballi, Karnataka',
   areas: ['Vidyanagar'],
   budgetMin: 7000,
   budgetMax: 10000,
-  moveInDate: '2027-01-01',
+  moveInDate: daysFromNow(40),
   genderPreference: 'SAME',
   food: 'EGG',
   cooking: 'SOMETIMES',
@@ -53,21 +57,37 @@ export const sampleListing = {
   title: 'Sunny room in a 2BHK near Vidyanagar',
   description:
     'Second bedroom with its own balcony and morning light. Ten minutes to the bus stand.',
-  city: 'Hubli',
+  city: 'Hubballi, Karnataka',
   locality: 'Vidyanagar',
   rent: 9500,
   deposit: 30000,
   bhk: '2BHK',
   furnishing: 'SEMI_FURNISHED',
   amenities: ['Wi-Fi', 'Balcony'],
-  availableFrom: '2027-01-01',
+  availableFrom: daysFromNow(40),
 };
 
 export function auth(token: string) {
   return { Authorization: `Bearer ${token}` };
 }
 
+/**
+ * Registers a user AND marks their email verified, like entering the emailed code.
+ * Use registerUnverified() to test the verification flow itself.
+ */
 export async function registerUser(overrides: Partial<typeof validUser> = {}) {
+  const result = await registerUnverified(overrides);
+  if (result.res.status === 201) {
+    const { prisma } = await import('../src/lib/prisma.js');
+    await prisma.user.update({
+      where: { id: result.res.body.data.user.id },
+      data: { emailVerified: true },
+    });
+  }
+  return result;
+}
+
+export async function registerUnverified(overrides: Partial<typeof validUser> = {}) {
   const res = await request(app)
     .post('/api/auth/register')
     .send({ ...validUser, ...overrides });

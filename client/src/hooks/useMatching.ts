@@ -23,11 +23,18 @@ export const matchKeys = {
   list: ['matches', 'list'] as const,
 };
 
-export function useCandidates() {
+/**
+ * verifiedOnly is applied by the server, so you get a full deck of verified people
+ * (filtering in the browser would only hide some of the first 20).
+ * It's part of the query key, so each setting is cached separately.
+ */
+export function useCandidates(verifiedOnly = false) {
   return useQuery({
-    queryKey: matchKeys.candidates,
+    queryKey: [...matchKeys.candidates, { verifiedOnly }],
     queryFn: () =>
-      api<{ candidates: Candidate[] }>('/matches/candidates').then((r) => r.candidates),
+      api<{ candidates: Candidate[] }>(
+        `/matches/candidates${verifiedOnly ? '?verifiedOnly=true' : ''}`,
+      ).then((r) => r.candidates),
     staleTime: Infinity, // keep the deck stable while swiping; we refetch when it runs out
     retry: false, // PROFILE_REQUIRED isn't worth retrying
   });

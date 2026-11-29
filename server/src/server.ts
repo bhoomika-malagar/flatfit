@@ -2,6 +2,7 @@ import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { prisma } from './lib/prisma.js';
 import { closeRealtime, initRealtime } from './realtime/io.js';
+import { scheduleListingExpiry } from './jobs/expireListings.js';
 
 const app = createApp();
 
@@ -11,6 +12,9 @@ const server = app.listen(env.PORT, () => {
 
 // Socket.io shares the same port: it upgrades /socket.io/ requests to WebSockets
 initRealtime(server);
+
+// Archive rooms whose move-in date passed 60+ days ago (now, then every 6 hours)
+scheduleListingExpiry();
 
 /**
  * Graceful shutdown: when the platform stops us (deploy, Ctrl+C),

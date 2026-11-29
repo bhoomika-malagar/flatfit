@@ -1,10 +1,11 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { requireAuth } from '../../middleware/auth.js';
+import { requireActiveUser, requireAuth } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
 import { sendSuccess } from '../../utils/response.js';
 import { cloudinaryImageUrl } from '../uploads/cloudinary.js';
 import * as safety from './safety.service.js';
+import { reportLimit } from '../../middleware/userRateLimit.js';
 
 const reportSchema = z.object({
   targetUserId: z.string().uuid(),
@@ -25,26 +26,39 @@ const verificationSchema = z.object({
 export const safetyRouter = Router();
 
 // POST /api/reports
-safetyRouter.post('/reports', requireAuth, validate({ body: reportSchema }), async (req, res) => {
-  const report = await safety.createReport(req.user!.id, req.body);
-  sendSuccess(res, { report: { id: report.id, status: report.status } }, 201);
-});
+safetyRouter.post(
+  '/reports',
+  requireAuth,
+  requireActiveUser,
+  reportLimit,
+  validate({ body: reportSchema }),
+  async (req, res) => {
+    const report = await safety.createReport(req.user!.id, req.body);
+    sendSuccess(res, { report: { id: report.id, status: report.status } }, 201);
+  },
+);
 
 // GET / POST / DELETE /api/blocks
-safetyRouter.get('/blocks', requireAuth, async (req, res) => {
+safetyRouter.get('/blocks', requireAuth, requireActiveUser, async (req, res) => {
   sendSuccess(res, { blocked: await safety.listBlocked(req.user!.id) });
 });
-safetyRouter.post('/blocks', requireAuth, validate({ body: blockSchema }), async (req, res) => {
-  await safety.block(req.user!.id, req.body.userId);
-  res.status(204).end();
-});
-safetyRouter.delete('/blocks/:userId', requireAuth, async (req, res) => {
+safetyRouter.post(
+  '/blocks',
+  requireAuth,
+  requireActiveUser,
+  validate({ body: blockSchema }),
+  async (req, res) => {
+    await safety.block(req.user!.id, req.body.userId);
+    res.status(204).end();
+  },
+);
+safetyRouter.delete('/blocks/:userId', requireAuth, requireActiveUser, async (req, res) => {
   await safety.unblock(req.user!.id, String(req.params.userId));
   res.status(204).end();
 });
 
 // GET / POST /api/verifications/me
-safetyRouter.get('/verifications/me', requireAuth, async (req, res) => {
+safetyRouter.get('/verifications/me', requireAuth, requireActiveUser, async (req, res) => {
   sendSuccess(res, { verification: await safety.myVerification(req.user!.id) });
 });
 safetyRouter.post(

@@ -6,6 +6,7 @@ import { Avatar, Chip, ScoreBreakdown } from '@/components/app/bits';
 import { buttonClasses } from '@/components/ui/buttonClasses';
 import { ApiRequestError } from '@/lib/api';
 import { colorFor, formatDate, rupees } from '@/lib/profile';
+import { activeLabel } from '@/lib/dates';
 import { useAuthStore } from '@/store/auth';
 import { ReportDialog } from '@/components/safety/ReportDialog';
 import {
@@ -26,10 +27,10 @@ type LookingFor = 'ANY' | 'HAVE_ROOM' | 'NEED_ROOM';
  */
 export function DiscoverPage() {
   const qc = useQueryClient();
-  const { data, isPending, error } = useCandidates();
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const { data, isPending, error } = useCandidates(verifiedOnly);
   const swipe = useSwipe();
   const [lookingFor, setLookingFor] = useState<LookingFor>('ANY');
-  const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [decided, setDecided] = useState<Set<string>>(new Set());
   const [leaving, setLeaving] = useState<Decision | null>(null);
   const [reporting, setReporting] = useState<{ userId: string; name: string } | null>(null);
@@ -37,12 +38,10 @@ export function DiscoverPage() {
     null,
   );
 
-  // Filters run in the browser on the already-ranked list
+  // "Verified only" runs on the server; this quick filter runs on the ranked list
   const deck = (data ?? []).filter(
     (c) =>
-      !decided.has(c.profile.userId) &&
-      (lookingFor === 'ANY' || c.profile.intent === lookingFor) &&
-      (!verifiedOnly || c.profile.isVerified),
+      !decided.has(c.profile.userId) && (lookingFor === 'ANY' || c.profile.intent === lookingFor),
   );
   const current = deck[0];
 
@@ -322,6 +321,7 @@ function SwipeCard({
         </Chip>
         <Chip>Moving {formatDate(p.moveInDate)}</Chip>
         <Chip>{p.intent === 'HAVE_ROOM' ? 'Has a room' : 'Looking too'}</Chip>
+        {p.lastActiveAt && <Chip>{activeLabel(p.lastActiveAt)}</Chip>}
       </div>
 
       {p.bio && <p className="mt-5 leading-relaxed">{p.bio}</p>}

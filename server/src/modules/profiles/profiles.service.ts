@@ -2,20 +2,29 @@ import { prisma } from '../../lib/prisma.js';
 import { ApiError } from '../../utils/ApiError.js';
 import type { Profile, User } from '../../generated/prisma/client.js';
 import type { UpdateProfileInput, UpsertProfileInput } from './profiles.schemas.js';
+import { destroyImages } from '../../lib/cloudinaryAdmin.js';
 
 /**
  * What other people may see about someone: profile + name + verified badge.
  * Never the email or anything from the auth tables.
  */
 export function toPublicProfile(
-  profile: Profile & { user: Pick<User, 'name' | 'isVerified' | 'intent'> },
+  profile: Profile & { user: Pick<User, 'name' | 'isVerified' | 'intent' | 'lastActiveAt'> },
 ) {
   const { user, ...rest } = profile;
-  return { ...rest, name: user.name, isVerified: user.isVerified, intent: user.intent };
+  return {
+    ...rest,
+    name: user.name,
+    isVerified: user.isVerified,
+    intent: user.intent,
+    lastActiveAt: user.lastActiveAt,
+  };
 }
 export type PublicProfile = ReturnType<typeof toPublicProfile>;
 
-const withUser = { user: { select: { name: true, isVerified: true, intent: true } } } as const;
+const withUser = {
+  user: { select: { name: true, isVerified: true, intent: true, lastActiveAt: true } },
+} as const;
 
 /** Returns null (not 404) when the quiz isn't done yet; the frontend uses that to show onboarding. */
 export async function getMyProfile(userId: string) {
@@ -51,6 +60,10 @@ export async function updateMyProfile(userId: string, data: UpdateProfileInput) 
   }
 
   const profile = await prisma.profile.update({ where: { userId }, data, include: withUser });
+  // The old photo is no longer used anywhere
+  if (data.photoUrl !== undefined && existing.photoUrl && existing.photoUrl !== data.photoUrl) {
+    destroyImages([existing.photoUrl]);
+  }
   return toPublicProfile(profile);
 }
 

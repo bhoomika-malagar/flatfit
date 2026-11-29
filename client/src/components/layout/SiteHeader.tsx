@@ -24,9 +24,9 @@ export function SiteHeader() {
         </p>
 
         <p className="hidden items-center border-r-2 border-ink px-5 text-sm leading-snug text-ink-soft md:flex">
-          Now matching in Hubli,
+          Now matching in every
           <br />
-          Bengaluru and Pune
+          city and town in India
         </p>
 
         <div className="flex items-center gap-2 px-4 py-3">

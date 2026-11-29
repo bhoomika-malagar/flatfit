@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { cloudinaryImageUrl } from '../uploads/cloudinary.js';
+import { indianCity, noContactInfo, upcomingDate } from '../../utils/validation.js';
 
 /**
  * Everything the onboarding quiz + profile form send.
@@ -9,12 +10,12 @@ const base = z.object({
   age: z.coerce.number().int().min(18, 'You need to be 18 or older').max(99),
   gender: z.enum(['WOMAN', 'MAN', 'NON_BINARY']),
   occupation: z.string().trim().min(2, 'Tell people what you do').max(80),
-  bio: z.string().trim().max(500, 'Keep it under 500 characters').default(''),
-  city: z.string().trim().min(2).max(40),
+  bio: noContactInfo(z.string().trim().max(500, 'Keep it under 500 characters')).default(''),
+  city: indianCity,
   areas: z.array(z.string().trim().min(2).max(40)).max(5, 'Pick up to 5 areas').default([]),
   budgetMin: z.coerce.number().int().min(1000).max(200000),
   budgetMax: z.coerce.number().int().min(1000).max(200000),
-  moveInDate: z.coerce.date(),
+  moveInDate: upcomingDate,
   genderPreference: z.enum(['SAME', 'ANY']).default('ANY'),
   photoUrl: cloudinaryImageUrl.nullable().optional(), // null removes the photo
 

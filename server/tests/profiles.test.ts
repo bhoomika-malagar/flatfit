@@ -21,7 +21,11 @@ describe('profiles', () => {
       .set(auth(accessToken))
       .send(sampleProfile);
     expect(first.status).toBe(200);
-    expect(first.body.data.profile).toMatchObject({ city: 'Hubli', food: 'EGG', name: 'Bhoomika' });
+    expect(first.body.data.profile).toMatchObject({
+      city: 'Hubballi, Karnataka',
+      food: 'EGG',
+      name: 'Bhoomika',
+    });
 
     const second = await request(app)
       .put('/api/profiles/me')
@@ -39,7 +43,10 @@ describe('profiles', () => {
       .set(auth(accessToken))
       .send({ bio: 'Updated bio' });
     expect(res.status).toBe(200);
-    expect(res.body.data.profile).toMatchObject({ bio: 'Updated bio', city: 'Hubli' });
+    expect(res.body.data.profile).toMatchObject({
+      bio: 'Updated bio',
+      city: 'Hubballi, Karnataka',
+    });
   });
 
   it('rejects a budget where the minimum is above the maximum', async () => {

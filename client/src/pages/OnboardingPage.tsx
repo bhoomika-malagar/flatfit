@@ -6,6 +6,9 @@ import { z } from 'zod';
 import { Logo } from '@/components/layout/SiteHeader';
 import { buttonClasses } from '@/components/ui/buttonClasses';
 import { Field } from '@/components/ui/Field';
+import { CityPicker } from '@/components/ui/CityPicker';
+import { checkUpcoming, dateLimits } from '@/lib/dates';
+import { findContactInfo, CONTACT_INFO_MESSAGE } from '@/lib/safety';
 import { FLATS } from '@/lib/flats';
 import { BUDGETS, QUESTIONS, type Profile, type ProfileInput } from '@/lib/profile';
 import { ApiRequestError } from '@/lib/api';
@@ -28,8 +31,15 @@ const detailsSchema = z.object({
     .refine((v) => Number(v) >= 18, 'You need to be 18 or older'),
   occupation: z.string().trim().min(2, 'Tell people what you do'),
   areas: z.string().trim(),
-  moveInDate: z.string().min(1, 'Pick a date'),
-  bio: z.string().trim().max(500, 'Keep it under 500 characters'),
+  moveInDate: z.string().superRefine((v, ctx) => {
+    const problem = checkUpcoming(v);
+    if (problem) ctx.addIssue({ code: 'custom', message: problem });
+  }),
+  bio: z
+    .string()
+    .trim()
+    .max(500, 'Keep it under 500 characters')
+    .refine((v) => !findContactInfo(v), CONTACT_INFO_MESSAGE),
 });
 type Details = z.infer<typeof detailsSchema>;
 
@@ -147,36 +157,49 @@ function Quiz({ existing }: { existing: Profile | null }) {
                 </legend>
                 {q.help && <p className="mt-3 text-ink-soft">{q.help}</p>}
 
-                <div className="mt-8 grid gap-3">
-                  {q.options.map((o, i) => {
-                    const selected = answers[q.field] === o.value;
-                    return (
-                      <label
-                        key={o.value}
-                        className={`flex cursor-pointer items-center gap-4 rounded-2xl border-2 border-ink px-5 py-4 text-[17px] transition-[background-color,transform] has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-cobalt active:translate-y-px ${
-                          selected ? 'bg-ink text-paper' : 'bg-white hover:bg-paper'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name={q.field}
-                          checked={selected}
-                          onChange={() => setAnswers((a) => ({ ...a, [q.field]: o.value }))}
-                          className="sr-only"
-                        />
-                        <span
-                          aria-hidden="true"
-                          className={`grid size-8 shrink-0 place-items-center rounded-lg border-2 text-sm font-bold ${
-                            selected ? 'border-paper' : 'border-ink'
+                {q.field === 'city' ? (
+                  <div className="mt-8">
+                    <CityPicker
+                      label="Your city"
+                      showPopular
+                      value={String(answers.city ?? '')}
+                      onChange={(city) =>
+                        setAnswers(({ city: _old, ...rest }) => (city ? { ...rest, city } : rest))
+                      }
+                    />
+                  </div>
+                ) : (
+                  <div className="mt-8 grid gap-3">
+                    {q.options.map((o, i) => {
+                      const selected = answers[q.field] === o.value;
+                      return (
+                        <label
+                          key={o.value}
+                          className={`flex cursor-pointer items-center gap-4 rounded-2xl border-2 border-ink px-5 py-4 text-[17px] transition-[background-color,transform] has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-cobalt active:translate-y-px ${
+                            selected ? 'bg-ink text-paper' : 'bg-white hover:bg-paper'
                           }`}
                         >
-                          {String.fromCharCode(65 + i)}
-                        </span>
-                        {o.label}
-                      </label>
-                    );
-                  })}
-                </div>
+                          <input
+                            type="radio"
+                            name={q.field}
+                            checked={selected}
+                            onChange={() => setAnswers((a) => ({ ...a, [q.field]: o.value }))}
+                            className="sr-only"
+                          />
+                          <span
+                            aria-hidden="true"
+                            className={`grid size-8 shrink-0 place-items-center rounded-lg border-2 text-sm font-bold ${
+                              selected ? 'border-paper' : 'border-ink'
+                            }`}
+                          >
+                            {String.fromCharCode(65 + i)}
+                          </span>
+                          {o.label}
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
               </fieldset>
 
               <div className="mt-auto flex items-center justify-between pt-12">
@@ -263,19 +286,20 @@ function DetailsStep({
         <Field
           label="When do you want to move in?"
           type="date"
+          {...dateLimits()}
           error={errors.moveInDate?.message}
           {...register('moveInDate')}
         />
       </div>
       <Field
         label="What do you do?"
-        placeholder="CS student at KLE Tech"
+        placeholder="e.g. Product designer, or MBA student"
         error={errors.occupation?.message}
         {...register('occupation')}
       />
       <Field
         label="Areas you'd like to live in"
-        placeholder="Vidyanagar, Gokul Road"
+        placeholder="e.g. near the metro, close to my office"
         hint="Separate with commas"
         error={errors.areas?.message}
         {...register('areas')}
@@ -291,6 +315,9 @@ function DetailsStep({
           className="w-full rounded-xl border-2 border-ink bg-white px-4 py-3"
           {...register('bio')}
         />
+        <p className="mt-1.5 text-sm text-ink-soft">
+          Keep phone numbers and UPI IDs out of it. You can share those in chat once you match.
+        </p>
         {errors.bio && <p className="mt-1.5 text-sm text-tomato-deep">{errors.bio.message}</p>}
       </div>
 

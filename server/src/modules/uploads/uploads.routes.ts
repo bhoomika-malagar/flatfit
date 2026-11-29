@@ -1,17 +1,19 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { requireAuth } from '../../middleware/auth.js';
+import { requireActiveUser, requireAuth } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { sendSuccess } from '../../utils/response.js';
 import { createUploadSignature, isUploadConfigured } from './cloudinary.js';
+import { uploadLimit } from '../../middleware/userRateLimit.js';
 
 export const uploadsRouter = Router();
-uploadsRouter.use(requireAuth);
+uploadsRouter.use(requireAuth, requireActiveUser);
 
 // POST /api/uploads/signature  { kind: 'listing' | 'avatar' | 'verification' }
 uploadsRouter.post(
   '/signature',
+  uploadLimit,
   validate({ body: z.object({ kind: z.enum(['listing', 'avatar', 'verification']) }) }),
   (req, res) => {
     if (!isUploadConfigured()) {

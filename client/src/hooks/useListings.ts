@@ -9,6 +9,8 @@ export type ListingFilters = {
   maxRent?: number;
   sort?: 'newest' | 'rent_asc' | 'rent_desc';
   page?: number;
+  /** Only rooms posted by ID-verified people */
+  verifiedOnly?: boolean;
 };
 
 /** Turns { maxRent: 10000, page: 2 } into "?maxRent=10000&page=2", skipping empty values. */

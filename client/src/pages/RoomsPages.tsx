@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -7,11 +7,15 @@ import { AppShell } from '@/components/app/AppShell';
 import { Avatar, Chip, PageTitle, RoomArt } from '@/components/app/bits';
 import { buttonClasses } from '@/components/ui/buttonClasses';
 import { Field } from '@/components/ui/Field';
+import { CityPicker } from '@/components/ui/CityPicker';
 import { PhotoUploader } from '@/components/ui/PhotoUploader';
 import { ReportDialog } from '@/components/safety/ReportDialog';
 import { cld } from '@/lib/upload';
 import { ApiRequestError } from '@/lib/api';
-import { colorFor, formatDate, rupees } from '@/lib/profile';
+import { colorFor, formatDate, rupees, shortCity } from '@/lib/profile';
+import { checkUpcoming, dateLimits } from '@/lib/dates';
+import { CONTACT_INFO_MESSAGE, findContactInfo } from '@/lib/safety';
+import type { LatLng } from '@/components/map/RoomMap';
 import { AMENITIES, BHKS, FURNISHING_LABEL, type Listing, type ListingInput } from '@/lib/listings';
 import { useAuthStore } from '@/store/auth';
 import { useMyProfile } from '@/hooks/useProfile';
@@ -24,6 +28,19 @@ import {
   useUpdateListing,
   type ListingFilters,
 } from '@/hooks/useListings';
+
+// Leaflet is ~150 KB, so the map code only loads on pages that show a map
+const LocationPicker = lazy(() =>
+  import('@/components/map/RoomMap').then((m) => ({ default: m.LocationPicker })),
+);
+const LocationView = lazy(() =>
+  import('@/components/map/RoomMap').then((m) => ({ default: m.LocationView })),
+);
+const MapFallback = () => (
+  <div className="grid aspect-[16/10] place-items-center rounded-[20px] border-2 border-ink bg-paper-deep text-sm text-ink-soft">
+    Loading map…
+  </div>
+);
 
 /* ─────────────────────────── Browse ─────────────────────────── */
 
@@ -43,6 +60,7 @@ export function RoomsPage() {
     maxRent: params.get('maxRent') ? Number(params.get('maxRent')) : undefined,
     sort: (params.get('sort') as ListingFilters['sort']) || 'newest',
     page: Number(params.get('page') || 1),
+    verifiedOnly: params.get('verified') === '1' || undefined,
   };
 
   /** Change one filter and go back to page 1 */
@@ -57,7 +75,7 @@ export function RoomsPage() {
   return (
     <AppShell wide>
       <PageTitle
-        title={`Rooms${profile ? ` in ${profile.city}` : ''}`}
+        title={`Rooms${profile ? ` in ${shortCity(profile.city)}` : ''}`}
         sub="Rooms available, and people looking for someone to rent with."
         action={
           <Link to="/rooms/new" className={buttonClasses('primary')}>
@@ -112,6 +130,16 @@ export function RoomsPage() {
                 </button>
               ))}
             </div>
+
+            <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
+              <input
+                type="checkbox"
+                checked={!!filters.verifiedOnly}
+                onChange={(e) => setFilter('verified', e.target.checked ? '1' : undefined)}
+                className="size-4 accent-ink"
+              />
+              Verified owners only
+            </label>
 
             <label className="ml-auto flex items-center gap-2 text-sm font-semibold">
               Max rent
@@ -365,7 +393,7 @@ export function RoomDetailPage() {
             {l.title}
           </h1>
           <p className="mt-2 text-ink-soft">
-            {l.locality}, {l.city}
+            {l.locality}, {shortCity(l.city)}
             {l.status !== 'ACTIVE' && ` (${l.status === 'FILLED' ? 'filled' : 'archived'})`}
           </p>
 
@@ -393,6 +421,8 @@ export function RoomDetailPage() {
               <Chip key={a}>{a}</Chip>
             ))}
           </div>
+
+          <ListingLocation listing={l} isOwner={isOwner} />
         </div>
 
         <aside className="h-fit space-y-5 lg:sticky lg:top-24">
@@ -503,12 +533,54 @@ export function RoomDetailPage() {
   );
 }
 
+/**
+ * Where the room is. Privacy rule (enforced by the server, not just here):
+ * the owner and people they've matched with get the exact pin and street address;
+ * everyone else gets a ~1 km circle and just the locality.
+ */
+function ListingLocation({ listing: l, isOwner }: { listing: Listing; isOwner: boolean }) {
+  const hasPoint = l.latitude != null && l.longitude != null;
+  if (!hasPoint && !l.addressLine) return null;
+  return (
+    <>
+      <h2 className="mt-10 font-display text-2xl">Location</h2>
+      {l.exactLocation && l.addressLine && (
+        <p className="mt-3">
+          {l.addressLine}, {l.locality}, {l.city}
+          {l.pincode && ` ${l.pincode}`}
+        </p>
+      )}
+      {hasPoint && (
+        <div className="mt-4">
+          <Suspense fallback={<MapFallback />}>
+            <LocationView
+              point={{ lat: l.latitude!, lng: l.longitude! }}
+              exact={!!l.exactLocation}
+            />
+          </Suspense>
+        </div>
+      )}
+      <p className="mt-3 text-sm text-ink-soft">
+        {isOwner
+          ? 'Only people you match with see the exact pin and address. Everyone else sees the rough area.'
+          : l.exactLocation
+            ? `You matched with ${l.owner.name.split(' ')[0]}, so you can see the exact spot.`
+            : `This shows the rough area. Match with ${l.owner.name.split(' ')[0]} to see the exact address.`}
+      </p>
+    </>
+  );
+}
+
 /* ─────────────────────────── Create / edit ─────────────────────────── */
 
 const listingFormSchema = z.object({
   type: z.enum(['HAVE_ROOM', 'NEED_ROOM']),
   title: z.string().trim().min(8, 'Give the room a clear title (8+ characters)'),
-  description: z.string().trim().min(20, 'Describe the room in at least 20 characters'),
+  description: z
+    .string()
+    .trim()
+    .min(20, 'Describe the room in at least 20 characters')
+    .refine((v) => !findContactInfo(v), CONTACT_INFO_MESSAGE),
   locality: z.string().trim().min(2, 'Which area is it in?'),
   rent: z
     .string()
@@ -518,18 +590,25 @@ const listingFormSchema = z.object({
   bhk: z.enum(['1RK', '1BHK', '2BHK', '3BHK', '4BHK']),
   furnishing: z.enum(['FURNISHED', 'SEMI_FURNISHED', 'UNFURNISHED']),
   availableFrom: z.string().min(1, 'Pick a date'),
+  addressLine: z.string().trim().max(160, 'Keep it under 160 characters'),
+  pincode: z
+    .string()
+    .trim()
+    .regex(/^([1-9]\d{5})?$/, 'A PIN code is 6 digits, like 560001'),
 });
 type ListingFormValues = z.infer<typeof listingFormSchema>;
 
 export function NewRoomPage() {
   const navigate = useNavigate();
-  const { data: profile } = useMyProfile();
+  const { data: profile, isPending } = useMyProfile();
   const create = useCreateListing();
+  // Wait for the profile, so the city starts as theirs
+  if (isPending) return <AppShell>Loading…</AppShell>;
   return (
     <ListingForm
       title="Post a room"
       submitLabel="Publish room"
-      city={profile?.city ?? 'Hubli'}
+      defaultCity={profile?.city ?? ''}
       onSubmit={async (input) => {
         const listing = await create.mutateAsync(input);
         navigate(`/rooms/${listing.id}`, { replace: true });
@@ -548,7 +627,7 @@ export function EditRoomPage() {
     <ListingForm
       title="Edit listing"
       submitLabel="Save changes"
-      city={listing.city}
+      defaultCity={listing.city}
       initial={listing}
       onSubmit={async (input) => {
         await update.mutateAsync(input);
@@ -562,18 +641,25 @@ export function EditRoomPage() {
 function ListingForm({
   title,
   submitLabel,
-  city,
+  defaultCity,
   initial,
   onSubmit,
 }: {
   title: string;
   submitLabel: string;
-  city: string;
+  defaultCity: string;
   initial?: Listing;
   onSubmit: (input: ListingInput) => Promise<void>;
 }) {
   const [amenities, setAmenities] = useState<string[]>(initial?.amenities ?? ['Wi-Fi']);
   const [photos, setPhotos] = useState<string[]>(initial?.photos ?? []);
+  const [city, setCity] = useState(defaultCity);
+  const [cityError, setCityError] = useState<string | undefined>();
+  const [point, setPoint] = useState<LatLng | null>(
+    initial?.latitude != null && initial.longitude != null
+      ? { lat: initial.latitude, lng: initial.longitude }
+      : null,
+  );
   const {
     register,
     handleSubmit,
@@ -591,14 +677,31 @@ function ListingForm({
       bhk: initial?.bhk ?? '2BHK',
       furnishing: initial?.furnishing ?? 'SEMI_FURNISHED',
       availableFrom: initial?.availableFrom.slice(0, 10) ?? '',
+      addressLine: initial?.addressLine ?? '',
+      pincode: initial?.pincode ?? '',
     },
   });
 
   const submit = handleSubmit(async (v) => {
+    if (!city) {
+      setCityError('Pick the city from the list');
+      return;
+    }
+    // An old listing whose date has passed is simply "available now"
+    const unchanged = initial && v.availableFrom === initial.availableFrom.slice(0, 10);
+    let availableFrom = v.availableFrom;
+    if (unchanged && v.availableFrom < dateLimits().min) availableFrom = dateLimits().min;
+    const dateProblem = checkUpcoming(availableFrom);
+    if (dateProblem) return setError('availableFrom', { message: dateProblem });
     try {
       await onSubmit({
         ...v,
+        availableFrom,
         city,
+        addressLine: v.addressLine || null,
+        pincode: v.pincode || null,
+        latitude: point?.lat ?? null,
+        longitude: point?.lng ?? null,
         rent: Number(v.rent),
         deposit: Number(v.deposit || 0),
         amenities,
@@ -618,10 +721,7 @@ function ListingForm({
   return (
     <AppShell>
       <div className="mx-auto max-w-2xl">
-        <PageTitle
-          title={title}
-          sub={`Listed in ${city}. People see it next to how well they'd fit with you.`}
-        />
+        <PageTitle title={title} sub="People see it next to how well they'd fit with you." />
 
         <form onSubmit={submit} className="mt-10 space-y-8" noValidate>
           {errors.root && (
@@ -646,14 +746,14 @@ function ListingForm({
             </div>
             <Field
               label="Title"
-              placeholder="Sunny room in a 2BHK near Vidyanagar circle"
+              placeholder="e.g. Sunny room in a 2BHK, 5 minutes from the metro"
               error={errors.title?.message}
               {...register('title')}
             />
             <div className="grid gap-5 sm:grid-cols-2">
               <Field
-                label="Locality"
-                placeholder="Vidyanagar"
+                label="Locality or area"
+                placeholder="e.g. Koramangala, Andheri West"
                 error={errors.locality?.message}
                 {...register('locality')}
               />
@@ -670,20 +770,21 @@ function ListingForm({
               <Field
                 label="Rent per month (₹)"
                 inputMode="numeric"
-                placeholder="9500"
+                placeholder="e.g. 12000"
                 error={errors.rent?.message}
                 {...register('rent')}
               />
               <Field
                 label="Deposit (₹)"
                 inputMode="numeric"
-                placeholder="30000"
+                placeholder="e.g. 25000"
                 error={errors.deposit?.message}
                 {...register('deposit')}
               />
               <Field
                 label="Available from"
                 type="date"
+                {...dateLimits()}
                 error={errors.availableFrom?.message}
                 {...register('availableFrom')}
               />
@@ -700,6 +801,42 @@ function ListingForm({
                 </select>
               </div>
             </div>
+          </section>
+
+          <section className="space-y-5 rounded-[24px] border-2 border-ink bg-white p-6">
+            <div>
+              <h2 className="font-display text-2xl">Location</h2>
+              <p className="mt-1 text-sm text-ink-soft">
+                A pin helps people judge their commute before they message you.
+              </p>
+            </div>
+            <CityPicker
+              value={city}
+              onChange={(c) => {
+                setCity(c);
+                setCityError(undefined);
+              }}
+              error={cityError}
+            />
+            <Field
+              label="Building and street (optional)"
+              placeholder="e.g. Flat 302, Green Park Apartments, 4th Cross Road"
+              autoComplete="street-address"
+              error={errors.addressLine?.message}
+              {...register('addressLine')}
+            />
+            <Field
+              label="PIN code (optional)"
+              inputMode="numeric"
+              maxLength={6}
+              placeholder="e.g. 560034"
+              autoComplete="postal-code"
+              error={errors.pincode?.message}
+              {...register('pincode')}
+            />
+            <Suspense fallback={<MapFallback />}>
+              <LocationPicker value={point} onChange={setPoint} city={city} />
+            </Suspense>
           </section>
 
           <section className="space-y-4 rounded-[24px] border-2 border-ink bg-white p-6">
@@ -736,7 +873,7 @@ function ListingForm({
                 id="description"
                 rows={5}
                 className={`${select} ${errors.description ? 'border-tomato' : ''}`}
-                placeholder="Light, storage, distance to the bus stand, who else lives here…"
+                placeholder="Natural light, storage, how far the nearest bus or metro is, who else lives here…"
                 {...register('description')}
               />
               {errors.description && (

@@ -6,6 +6,9 @@ import { ApiError } from '../../utils/ApiError.js';
 import { Prisma, type User } from '../../generated/prisma/client.js';
 import { generateRefreshToken, hashToken, refreshTokenExpiry, signAccessToken } from './tokens.js';
 import type { LoginInput, RegisterInput } from './auth.schemas.js';
+import { consumeCode, issueCode } from './emailCodes.js';
+import { verifyGoogleToken } from './google.js';
+import { destroyImages } from '../../lib/cloudinaryAdmin.js';
 
 /** The only user fields that ever leave the server. Never passwordHash. */
 export function toPublicUser(user: User) {
@@ -16,6 +19,8 @@ export function toPublicUser(user: User) {
     role: user.role,
     intent: user.intent,
     isVerified: user.isVerified,
+    emailVerified: user.emailVerified,
+    hasPassword: user.passwordHash !== null, // Google-only accounts have none
     createdAt: user.createdAt,
   };
 }
@@ -38,6 +43,7 @@ const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 10);
 /** Creates a refresh token row and returns the access + refresh pair. */
 async function startSession(user: User, familyId: string = crypto.randomUUID()): Promise<Session> {
   const refreshToken = generateRefreshToken();
+  await prisma.user.update({ where: { id: user.id }, data: { lastActiveAt: new Date() } });
   await prisma.refreshToken.create({
     data: {
       userId: user.id,
@@ -59,6 +65,8 @@ export async function register(input: RegisterInput): Promise<Session> {
     const user = await prisma.user.create({
       data: { name: input.name, email: input.email, intent: input.intent, passwordHash },
     });
+    // Email the verification code straight away. If sending fails, they can press "Resend".
+    await issueCode(user, 'VERIFY_EMAIL').catch((err) => console.error('verification email', err));
     return startSession(user);
   } catch (err) {
     // P2002 = unique constraint failed. Letting the database enforce uniqueness
@@ -115,6 +123,7 @@ export async function refresh(refreshToken: string | undefined): Promise<Session
     if (count === 0) throw ApiError.unauthorized();
 
     const next = generateRefreshToken();
+    await tx.user.update({ where: { id: stored.userId }, data: { lastActiveAt: new Date() } });
     await tx.refreshToken.create({
       data: {
         userId: stored.userId,
@@ -145,10 +154,18 @@ export async function getMe(userId: string) {
   return toPublicUser(user);
 }
 
-/** Changing the password logs out every device. */
-export async function changePassword(userId: string, currentPassword: string, newPassword: string) {
+/**
+ * Change the password (logs out every device).
+ * Google-only accounts have no password yet, so they can set one without a current password.
+ */
+export async function changePassword(
+  userId: string,
+  currentPassword: string | undefined,
+  newPassword: string,
+) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
-  if (!user || !(await bcrypt.compare(currentPassword, user.passwordHash))) {
+  if (!user) throw ApiError.notFound('Account not found');
+  if (user.passwordHash && !(await bcrypt.compare(currentPassword ?? '', user.passwordHash))) {
     throw ApiError.badRequest('Your current password is incorrect');
   }
   const passwordHash = await bcrypt.hash(newPassword, env.BCRYPT_ROUNDS);
@@ -161,11 +178,105 @@ export async function changePassword(userId: string, currentPassword: string, ne
   ]);
 }
 
-/** Deleting the user cascades to their refresh tokens (onDelete: Cascade). */
-export async function deleteAccount(userId: string, password: string) {
+/**
+ * Deleting the user cascades to everything they own (profile, rooms, matches, chats…).
+ * Password accounts confirm with their password; Google-only accounts type DELETE.
+ */
+export async function deleteAccount(userId: string, password?: string, confirm?: string) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
-  if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
-    throw ApiError.badRequest('That password is incorrect');
+  if (!user) throw ApiError.notFound('Account not found');
+  const ok = user.passwordHash
+    ? await bcrypt.compare(password ?? '', user.passwordHash)
+    : confirm === 'DELETE';
+  if (!ok) {
+    throw ApiError.badRequest(
+      user.passwordHash ? 'That password is incorrect' : 'Type DELETE to confirm',
+    );
   }
+  // Collect their photos BEFORE the cascade deletes the rows that point to them
+  const [profile, listings, verifications] = await Promise.all([
+    prisma.profile.findUnique({ where: { userId }, select: { photoUrl: true } }),
+    prisma.listing.findMany({ where: { ownerId: userId }, select: { photos: true } }),
+    prisma.verification.findMany({ where: { userId }, select: { docPhotoUrl: true } }),
+  ]);
   await prisma.user.delete({ where: { id: userId } });
+  destroyImages([
+    profile?.photoUrl,
+    ...listings.flatMap((l) => l.photos),
+    ...verifications.map((v) => v.docPhotoUrl),
+  ]);
+}
+
+/* ─────────────── Email verification ─────────────── */
+
+export async function sendVerificationCode(userId: string) {
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+  if (user.emailVerified) throw ApiError.conflict('Your email is already verified');
+  await issueCode(user, 'VERIFY_EMAIL');
+}
+
+export async function verifyEmail(userId: string, code: string) {
+  await consumeCode(userId, 'VERIFY_EMAIL', code);
+  const user = await prisma.user.update({ where: { id: userId }, data: { emailVerified: true } });
+  return toPublicUser(user);
+}
+
+/* ─────────────── Forgot password ─────────────── */
+
+/**
+ * Always answers "if that email exists, we sent a code", whether or not it does.
+ * Otherwise this form would let anyone check which emails have accounts.
+ */
+export async function forgotPassword(email: string) {
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (!user || user.isSuspended) return;
+  await issueCode(user, 'RESET_PASSWORD').catch((err) => {
+    if (!(err instanceof ApiError)) throw err; // "too soon" etc. stay silent
+  });
+}
+
+/** Proving you received the code also proves you own the email, so it counts as verified. */
+export async function resetPassword(email: string, code: string, newPassword: string) {
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (!user) throw new ApiError(400, 'INVALID_CODE', 'That code is wrong or has expired');
+  await consumeCode(user.id, 'RESET_PASSWORD', code);
+  const passwordHash = await bcrypt.hash(newPassword, env.BCRYPT_ROUNDS);
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: user.id }, data: { passwordHash, emailVerified: true } }),
+    prisma.refreshToken.updateMany({
+      where: { userId: user.id, revokedAt: null },
+      data: { revokedAt: new Date() },
+    }),
+  ]);
+}
+
+/* ─────────────── Continue with Google ─────────────── */
+
+/**
+ * 1. Known Google account → log in.
+ * 2. Email already registered with a password → link Google to that account.
+ *    Safe, because Google has verified they own that email.
+ * 3. Brand new → create an account without a password (they can add one later).
+ */
+export async function googleLogin(credential: string, intent: 'NEED_ROOM' | 'HAVE_ROOM') {
+  const g = await verifyGoogleToken(credential);
+
+  let user = await prisma.user.findUnique({ where: { googleId: g.googleId } });
+  let isNew = false;
+  if (!user) {
+    const byEmail = await prisma.user.findUnique({ where: { email: g.email } });
+    if (byEmail) {
+      user = await prisma.user.update({
+        where: { id: byEmail.id },
+        data: { googleId: g.googleId, emailVerified: true },
+      });
+    } else {
+      user = await prisma.user.create({
+        data: { email: g.email, name: g.name, googleId: g.googleId, emailVerified: true, intent },
+      });
+      isNew = true;
+    }
+  }
+  if (user.isSuspended) throw SUSPENDED();
+  return { ...(await startSession(user)), isNew };
 }

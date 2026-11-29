@@ -7,6 +7,10 @@ export type User = {
   role: 'USER' | 'ADMIN';
   intent: 'NEED_ROOM' | 'HAVE_ROOM';
   isVerified: boolean;
+  /** Confirmed with the emailed code (or by signing in with Google) */
+  emailVerified: boolean;
+  /** False for Google-only accounts that haven't set a password */
+  hasPassword: boolean;
 };
 
 type AuthState = {

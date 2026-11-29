@@ -24,13 +24,29 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Enter your password'),
 });
 
+/** currentPassword is optional: Google-only accounts are setting their first password. */
 export const changePasswordSchema = z.object({
-  currentPassword: z.string().min(1, 'Enter your current password'),
+  currentPassword: z.string().optional(),
   newPassword: passwordRule,
 });
 
+/** Password accounts send `password`; Google-only accounts send `confirm: "DELETE"`. */
 export const deleteAccountSchema = z.object({
-  password: z.string().min(1, 'Enter your password to confirm'),
+  password: z.string().optional(),
+  confirm: z.string().optional(),
+});
+
+const code = z
+  .string()
+  .trim()
+  .regex(/^\d{6}$/, 'Enter the 6-digit code');
+
+export const verifyEmailSchema = z.object({ code });
+export const forgotPasswordSchema = z.object({ email });
+export const resetPasswordSchema = z.object({ email, code, newPassword: passwordRule });
+export const googleSchema = z.object({
+  credential: z.string().min(20),
+  intent: z.enum(['NEED_ROOM', 'HAVE_ROOM']).default('NEED_ROOM'),
 });
 
 export type RegisterInput = z.infer<typeof registerSchema>;

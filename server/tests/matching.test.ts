@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../src/lib/prisma.js';
-import { app, auth, registerUser, resetDb, sampleProfile } from './helpers.js';
+import { app, auth, daysFromNow, registerUser, resetDb, sampleProfile } from './helpers.js';
 
 beforeEach(resetDb);
 afterAll(() => prisma.$disconnect());
@@ -37,12 +37,12 @@ describe('GET /api/matches/candidates', () => {
   });
 
   it('applies the hard filters', async () => {
-    const me = await person('me@example.com'); // woman, wants SAME, Hubli, ₹7–10k, non-smoker
-    await person('pune@example.com', { city: 'Pune' });
+    const me = await person('me@example.com'); // woman, wants SAME, Hubballi, ₹7–10k, non-smoker
+    await person('pune@example.com', { city: 'Pune, Maharashtra' });
     await person('rich@example.com', { budgetMin: 20000, budgetMax: 30000 });
     await person('man@example.com', { gender: 'MAN', genderPreference: 'ANY' });
     await person('smoker@example.com', { smoking: 'ANYWHERE' });
-    await person('later@example.com', { moveInDate: '2027-06-01' });
+    await person('later@example.com', { moveInDate: daysFromNow(200) });
     await person('ok@example.com');
 
     const res = await request(app).get('/api/matches/candidates').set(auth(me.token));

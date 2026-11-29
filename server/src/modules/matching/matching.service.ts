@@ -9,7 +9,10 @@ import { hiddenUserIds, isBlockedEitherWay } from '../safety/safety.service.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const MOVE_IN_WINDOW_DAYS = 60;
-const withUser = { user: { select: { name: true, isVerified: true, intent: true } } } as const;
+const withUser = {
+  user: { select: { name: true, isVerified: true, intent: true, lastActiveAt: true } },
+} as const;
+const ACTIVE_WITHIN_DAYS = 60;
 
 async function requireMyProfile(userId: string) {
   const me = await prisma.profile.findUnique({ where: { userId } });
@@ -23,10 +26,22 @@ async function requireMyProfile(userId: string) {
  * same city, overlapping budgets, both gender preferences respected,
  * move-in dates within 60 days, no smoking/pet dealbreakers, not already swiped.
  */
-function hardFilters(me: Profile, hidden: string[]): Prisma.ProfileWhereInput {
+function hardFilters(
+  me: Profile,
+  hidden: string[],
+  verifiedOnly: boolean,
+): Prisma.ProfileWhereInput {
   const and: Prisma.ProfileWhereInput[] = [
     { userId: { notIn: [me.userId, ...hidden] } }, // never me, never anyone blocked either way
-    { user: { isSuspended: false } },
+    {
+      user: {
+        isSuspended: false,
+        emailVerified: true,
+        // People who haven't opened FlatFit in 2 months have probably found a place
+        lastActiveAt: { gte: new Date(Date.now() - ACTIVE_WITHIN_DAYS * DAY) },
+        ...(verifiedOnly && { isVerified: true }),
+      },
+    },
     { city: { equals: me.city, mode: 'insensitive' } },
     // Ranges [a1,a2] and [b1,b2] overlap when a1 <= b2 AND a2 >= b1
     { budgetMin: { lte: me.budgetMax } },
@@ -56,18 +71,24 @@ function hardFilters(me: Profile, hidden: string[]): Prisma.ProfileWhereInput {
  * STEP 2 — SOFT SCORE, done in TypeScript.
  * Score everyone who passed the filters, then sort best-first.
  */
-export async function getCandidates(userId: string, limit = 20) {
+export async function getCandidates(userId: string, limit = 20, verifiedOnly = false) {
   const me = await requireMyProfile(userId);
   const pool = await prisma.profile.findMany({
-    where: hardFilters(me, await hiddenUserIds(userId)),
+    where: hardFilters(me, await hiddenUserIds(userId), verifiedOnly),
     include: withUser,
     take: 200, // cap the work per request; plenty for one city
   });
 
-  return pool
-    .map((p) => ({ profile: toPublicProfile(p), ...computeScore(me, p) }))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit);
+  return (
+    pool
+      .map((p) => ({ profile: toPublicProfile(p), ...computeScore(me, p) }))
+      // Best fit first; between equal scores, the more recently active person first
+      .sort(
+        (a, b) =>
+          b.score - a.score || b.profile.lastActiveAt.getTime() - a.profile.lastActiveAt.getTime(),
+      )
+      .slice(0, limit)
+  );
 }
 
 /** Order a pair so (A, B) and (B, A) are stored the same way. */

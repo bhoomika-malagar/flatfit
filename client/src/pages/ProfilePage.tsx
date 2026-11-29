@@ -1,17 +1,20 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AppShell } from '@/components/app/AppShell';
 import { Avatar, Chip, VerifiedTick } from '@/components/app/bits';
 import { buttonClasses } from '@/components/ui/buttonClasses';
 import { Field } from '@/components/ui/Field';
 import { FLATS, type FlatsKey } from '@/lib/flats';
-import { answerLabel, colorFor, formatDate, rupees, type Profile } from '@/lib/profile';
+import { answerLabel, colorFor, formatDate, rupees, shortCity, type Profile } from '@/lib/profile';
 import { api, ApiRequestError } from '@/lib/api';
 import { useAuthStore } from '@/store/auth';
 import { useLogout } from '@/hooks/useAuth';
 import { useMyProfile, useUpdateProfile } from '@/hooks/useProfile';
+import { CityPicker } from '@/components/ui/CityPicker';
+import { checkUpcoming, dateLimits } from '@/lib/dates';
+import { CONTACT_INFO_MESSAGE, findContactInfo } from '@/lib/safety';
 import { uploadImage } from '@/lib/upload';
 import {
   DOC_TYPES,
@@ -71,7 +74,7 @@ export function ProfilePage() {
                     {rupees(profile.budgetMin)}–{rupees(profile.budgetMax)}
                   </Chip>
                   <Chip>Moving {formatDate(profile.moveInDate)}</Chip>
-                  <Chip>{profile.city}</Chip>
+                  <Chip>{shortCity(profile.city)}</Chip>
                   {profile.areas.map((a) => (
                     <Chip key={a}>{a}</Chip>
                   ))}
@@ -189,6 +192,7 @@ function HowYouLive({ profile }: { profile: Profile }) {
 }
 
 type EditValues = {
+  city: string;
   occupation: string;
   bio: string;
   areas: string;
@@ -203,9 +207,12 @@ function EditProfileForm({ profile, onDone }: { profile: Profile; onDone: () => 
     register,
     handleSubmit,
     setError,
+    setValue,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<EditValues>({
     defaultValues: {
+      city: profile.city,
       occupation: profile.occupation,
       bio: profile.bio,
       areas: profile.areas.join(', '),
@@ -215,9 +222,17 @@ function EditProfileForm({ profile, onDone }: { profile: Profile; onDone: () => 
     },
   });
 
+  const city = useWatch({ control, name: 'city' });
+
   const onSubmit = handleSubmit(async (v) => {
+    // Quick checks here; the server checks the same things again
+    if (!v.city) return setError('city', { message: 'Pick your city from the list' });
+    const dateProblem = checkUpcoming(v.moveInDate);
+    if (dateProblem) return setError('moveInDate', { message: dateProblem });
+    if (findContactInfo(v.bio)) return setError('bio', { message: CONTACT_INFO_MESSAGE });
     try {
       await update.mutateAsync({
+        city: v.city,
         occupation: v.occupation,
         bio: v.bio,
         areas: v.areas
@@ -246,6 +261,7 @@ function EditProfileForm({ profile, onDone }: { profile: Profile; onDone: () => 
           {errors.root.message}
         </p>
       )}
+      <CityPicker value={city} onChange={(c) => setValue('city', c)} error={errors.city?.message} />
       <Field
         label="What do you do?"
         error={errors.occupation?.message}
@@ -261,6 +277,7 @@ function EditProfileForm({ profile, onDone }: { profile: Profile; onDone: () => 
           className="w-full rounded-xl border-2 border-ink bg-white px-4 py-3"
           {...register('bio')}
         />
+        {errors.bio && <p className="mt-1.5 text-sm text-tomato-deep">{errors.bio.message}</p>}
       </div>
       <Field
         label="Areas"
@@ -285,6 +302,7 @@ function EditProfileForm({ profile, onDone }: { profile: Profile; onDone: () => 
       <Field
         label="Move-in date"
         type="date"
+        {...dateLimits()}
         error={errors.moveInDate?.message}
         {...register('moveInDate')}
       />
@@ -302,6 +320,7 @@ function EditProfileForm({ profile, onDone }: { profile: Profile; onDone: () => 
 
 function AccountSettings() {
   const logout = useLogout();
+  const hasPassword = useAuthStore((s) => s.user?.hasPassword ?? true);
   const [open, setOpen] = useState<'password' | 'delete' | null>(null);
 
   return (
@@ -314,9 +333,9 @@ function AccountSettings() {
             className="w-full py-3 text-left font-semibold hover:underline"
             aria-expanded={open === 'password'}
           >
-            Change password
+            {hasPassword ? 'Change password' : 'Set a password'}
           </button>
-          {open === 'password' && <ChangePasswordForm />}
+          {open === 'password' && <ChangePasswordForm hasPassword={hasPassword} />}
         </li>
         <li>
           <button
@@ -335,14 +354,15 @@ function AccountSettings() {
           >
             Delete my account
           </button>
-          {open === 'delete' && <DeleteAccountForm />}
+          {open === 'delete' && <DeleteAccountForm hasPassword={hasPassword} />}
         </li>
       </ul>
     </section>
   );
 }
 
-function ChangePasswordForm() {
+/** Google-only accounts have no password yet, so they skip "current password". */
+function ChangePasswordForm({ hasPassword }: { hasPassword: boolean }) {
   const navigate = useNavigate();
   const clear = useAuthStore((s) => s.clearSession);
   const {
@@ -354,7 +374,10 @@ function ChangePasswordForm() {
 
   const onSubmit = handleSubmit(async (values) => {
     try {
-      await api('/auth/password', { method: 'PATCH', body: values });
+      await api('/auth/password', {
+        method: 'PATCH',
+        body: hasPassword ? values : { newPassword: values.newPassword },
+      });
       // The server ended every session, so log in again with the new password
       navigate('/login', { replace: true });
       clear();
@@ -368,13 +391,19 @@ function ChangePasswordForm() {
 
   return (
     <form onSubmit={onSubmit} className="space-y-3 pb-4" noValidate>
-      <Field
-        label="Current password"
-        type="password"
-        autoComplete="current-password"
-        error={errors.currentPassword?.message}
-        {...register('currentPassword')}
-      />
+      {hasPassword ? (
+        <Field
+          label="Current password"
+          type="password"
+          autoComplete="current-password"
+          error={errors.currentPassword?.message}
+          {...register('currentPassword')}
+        />
+      ) : (
+        <p className="text-sm text-ink-soft">
+          You sign in with Google. Set a password too if you'd like to log in with your email.
+        </p>
+      )}
       <Field
         label="New password"
         type="password"
@@ -384,19 +413,24 @@ function ChangePasswordForm() {
         {...register('newPassword')}
       />
       <button disabled={isSubmitting} className={buttonClasses('primary', 'px-5 py-2')}>
-        {isSubmitting ? 'Changing…' : 'Change password'}
+        {isSubmitting ? 'Saving…' : hasPassword ? 'Change password' : 'Set password'}
       </button>
     </form>
   );
 }
 
-function DeleteAccountForm() {
+function DeleteAccountForm({ hasPassword }: { hasPassword: boolean }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const clear = useAuthStore((s) => s.clearSession);
   const [password, setPassword] = useState('');
   const del = useMutation({
-    mutationFn: () => api('/auth/me', { method: 'DELETE', body: { password } }),
+    // Password accounts confirm with their password; Google-only accounts type DELETE
+    mutationFn: () =>
+      api('/auth/me', {
+        method: 'DELETE',
+        body: hasPassword ? { password } : { confirm: password },
+      }),
     onSuccess: () => {
       navigate('/', { replace: true });
       clear();
@@ -413,18 +447,20 @@ function DeleteAccountForm() {
       className="space-y-3 pb-4"
     >
       <p className="text-sm">
-        This permanently deletes your profile, listings and matches. Enter your password to confirm.
+        This permanently deletes your profile, listings, photos and matches.{' '}
+        {hasPassword ? 'Enter your password to confirm.' : 'Type DELETE to confirm.'}
       </p>
       <Field
-        label="Password"
-        type="password"
-        autoComplete="current-password"
+        id="delete-confirm"
+        label={hasPassword ? 'Password' : 'Type DELETE'}
+        type={hasPassword ? 'password' : 'text'}
+        autoComplete={hasPassword ? 'current-password' : 'off'}
         value={password}
         onChange={(e) => setPassword(e.target.value)}
         error={del.error?.message}
       />
       <button
-        disabled={!password || del.isPending}
+        disabled={(hasPassword ? !password : password !== 'DELETE') || del.isPending}
         className="rounded-pill border-2 border-ink bg-tomato-deep px-5 py-2 font-semibold text-paper disabled:opacity-50"
       >
         {del.isPending ? 'Deleting…' : 'Delete my account'}

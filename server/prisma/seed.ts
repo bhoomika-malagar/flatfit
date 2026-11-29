@@ -21,6 +21,7 @@ import { computeScore } from '../src/modules/matching/score.js';
 
 const PASSWORD = 'flatmate123';
 const DOMAIN = '@flatfit.demo';
+const CITY = 'Hubballi, Karnataka';
 const days = (n: number) => new Date(Date.now() + n * 24 * 60 * 60 * 1000);
 
 type Person = {
@@ -226,6 +227,10 @@ const listings: (Omit<Prisma.ListingCreateWithoutOwnerInput, 'city'> & { owner: 
       'Second bedroom with its own balcony, morning light and a wardrobe. Ten minutes walk to the bus stand, five to the vegetable market. One cat (Biscuit) lives here.',
     locality: 'Vidyanagar',
     rent: 9500,
+    addressLine: '14, 2nd Cross, Shirur Park, Vidyanagar',
+    pincode: '580021',
+    latitude: 15.3647,
+    longitude: 75.124,
     deposit: 30000,
     bhk: '2BHK',
     furnishing: 'SEMI_FURNISHED',
@@ -240,6 +245,10 @@ const listings: (Omit<Prisma.ListingCreateWithoutOwnerInput, 'city'> & { owner: 
       'Fully furnished room with attached bathroom on the 4th floor. Building has a lift and a guard. I work long hospital shifts, so the flat is usually calm.',
     locality: 'Vidyanagar',
     rent: 10500,
+    addressLine: 'Flat 4B, Sai Residency, near KIMS',
+    pincode: '580022',
+    latitude: 15.3572,
+    longitude: 75.1296,
     deposit: 40000,
     bhk: '2BHK',
     furnishing: 'FURNISHED',
@@ -252,6 +261,10 @@ const listings: (Omit<Prisma.ListingCreateWithoutOwnerInput, 'city'> & { owner: 
     description:
       'Bright room with a big desk, good for WFH. Shared kitchen. I work nights, so mornings are all yours.',
     locality: 'Deshpande Nagar',
+    addressLine: '22, Club Road, Deshpande Nagar',
+    pincode: '580029',
+    latitude: 15.353,
+    longitude: 75.1385,
     rent: 8000,
     deposit: 25000,
     bhk: '2BHK',
@@ -266,6 +279,10 @@ const listings: (Omit<Prisma.ListingCreateWithoutOwnerInput, 'city'> & { owner: 
     description:
       'Looking for one more person to rent a 2BHK together, around ₹8,000 each. Vegetarian kitchen preferred, early mornings, lots of plants.',
     locality: 'Gokul Road',
+    addressLine: 'Near BVB College, Gokul Road',
+    pincode: '580030',
+    latitude: 15.3707,
+    longitude: 75.1048,
     rent: 8000,
     deposit: 0,
     bhk: '2BHK',
@@ -279,6 +296,10 @@ const listings: (Omit<Prisma.ListingCreateWithoutOwnerInput, 'city'> & { owner: 
     description:
       'Spacious room in a 3BHK shared with two working professionals. Lake walks in the evening, maid comes daily.',
     locality: 'Unkal',
+    addressLine: 'Lake View Apartments, Unkal',
+    pincode: '580031',
+    latitude: 15.3797,
+    longitude: 75.1201,
     rent: 7500,
     deposit: 20000,
     bhk: '3BHK',
@@ -293,6 +314,10 @@ const listings: (Omit<Prisma.ListingCreateWithoutOwnerInput, 'city'> & { owner: 
       'Simple 1BHK with a separate hall that works as a second room. Good water supply, close to the bus stop.',
     locality: 'Vidyanagar',
     rent: 6500,
+    addressLine: '7, Ashok Nagar, Vidyanagar',
+    pincode: '580021',
+    latitude: 15.3611,
+    longitude: 75.1188,
     deposit: 15000,
     bhk: '1BHK',
     furnishing: 'UNFURNISHED',
@@ -301,7 +326,24 @@ const listings: (Omit<Prisma.ListingCreateWithoutOwnerInput, 'city'> & { owner: 
   },
 ];
 
+/**
+ * The demo accounts share one known password. On a live site that would let anyone
+ * log in as them, so seeding production needs an explicit opt-in.
+ */
+function guardProduction() {
+  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_DEMO_SEED !== 'true') {
+    console.error(
+      'Refusing to seed demo data in production. Set ALLOW_DEMO_SEED=true if you really mean it.',
+    );
+    process.exit(1);
+  }
+}
+
+// Spread "last active" over the past few days, so Discover looks lived-in
+const hoursAgo = (h: number) => new Date(Date.now() - h * 60 * 60 * 1000);
+
 async function main() {
+  guardProduction();
   const removed = await prisma.user.deleteMany({ where: { email: { endsWith: DOMAIN } } });
   const passwordHash = await bcrypt.hash(PASSWORD, 10);
   const ids: Record<string, string> = {};
@@ -314,14 +356,16 @@ async function main() {
         passwordHash,
         intent: p.intent ?? 'NEED_ROOM',
         isVerified: p.verified ?? false,
-        profile: { create: { ...p.profile, city: 'Hubli' } },
+        emailVerified: true,
+        lastActiveAt: hoursAgo(people.indexOf(p) * 7),
+        profile: { create: { ...p.profile, city: CITY } },
       },
     });
     ids[p.key] = user.id;
   }
 
   for (const { owner, ...l } of listings) {
-    await prisma.listing.create({ data: { ...l, city: 'Hubli', ownerId: ids[owner]! } });
+    await prisma.listing.create({ data: { ...l, city: CITY, ownerId: ids[owner]! } });
   }
 
   // These people already liked the demo account → liking them back is an instant match
@@ -403,7 +447,7 @@ async function main() {
   });
 
   console.log(`Removed ${removed.count} old demo accounts.`);
-  console.log(`Created ${people.length} people and ${listings.length} rooms in Hubli.`);
+  console.log(`Created ${people.length} people and ${listings.length} rooms in Hubballi.`);
   console.log(`Demo login: demo${DOMAIN} / ${PASSWORD}`);
   console.log(`Admin login: ${adminUser.email} / ${PASSWORD}`);
 }

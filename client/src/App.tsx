@@ -1,7 +1,7 @@
 import { Route, Routes } from 'react-router';
 import { LandingPage } from './pages/LandingPage';
 import { NotFoundPage } from './pages/NotFoundPage';
-import { LoginPage, SignupPage } from './pages/auth/AuthPages';
+import { ForgotPasswordPage, LoginPage, SignupPage, VerifyEmailPage } from './pages/auth/AuthPages';
 import { OnboardingPage } from './pages/OnboardingPage';
 import { DiscoverPage } from './pages/DiscoverPage';
 import { MatchesPage } from './pages/MatchesPage';
@@ -9,7 +9,13 @@ import { ChatPage } from './pages/ChatPage';
 import { EditRoomPage, NewRoomPage, RoomDetailPage, RoomsPage } from './pages/RoomsPages';
 import { ProfilePage } from './pages/ProfilePage';
 import { AdminPage } from './pages/AdminPage';
-import { AuthBootstrap, GuestOnly, RequireAdmin, RequireAuth } from './components/auth/AuthGate';
+import {
+  AuthBootstrap,
+  GuestOnly,
+  RequireAdmin,
+  RequireAuth,
+  RequireSession,
+} from './components/auth/AuthGate';
 import { RealtimeBridge } from './components/realtime/RealtimeBridge';
 
 /**
@@ -27,6 +33,12 @@ export function App() {
         <Route element={<GuestOnly />}>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        </Route>
+
+        {/* Logged in, email not confirmed yet */}
+        <Route element={<RequireSession />}>
+          <Route path="/verify-email" element={<VerifyEmailPage />} />
         </Route>
 
         {/* Only when logged in */}

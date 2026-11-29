@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { requireAuth } from '../../middleware/auth.js';
+import { requireActiveUser, requireAuth } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
 import { sendSuccess } from '../../utils/response.js';
 import * as matching from './matching.service.js';
+import { swipeLimit } from '../../middleware/userRateLimit.js';
 
 const swipeSchema = z.object({
   toUserId: z.string().uuid('Invalid user'),
@@ -12,22 +13,26 @@ const swipeSchema = z.object({
 
 // ── /api/swipes ──
 export const swipesRouter = Router();
-swipesRouter.use(requireAuth);
+swipesRouter.use(requireAuth, requireActiveUser);
 
-swipesRouter.post('/', validate({ body: swipeSchema }), async (req, res) => {
+swipesRouter.post('/', swipeLimit, validate({ body: swipeSchema }), async (req, res) => {
   const result = await matching.swipe(req.user!.id, req.body.toUserId, req.body.action);
   sendSuccess(res, result, 201);
 });
 
 // ── /api/matches ──
 export const matchesRouter = Router();
-matchesRouter.use(requireAuth);
+matchesRouter.use(requireAuth, requireActiveUser);
 
 matchesRouter.get('/candidates', async (req, res) => {
-  const { limit } = z
-    .object({ limit: z.coerce.number().int().min(1).max(50).default(20) })
+  const { limit, verifiedOnly } = z
+    .object({
+      limit: z.coerce.number().int().min(1).max(50).default(20),
+      verifiedOnly: z.enum(['true', 'false']).default('false'),
+    })
     .parse(req.query);
-  sendSuccess(res, { candidates: await matching.getCandidates(req.user!.id, limit) });
+  const candidates = await matching.getCandidates(req.user!.id, limit, verifiedOnly === 'true');
+  sendSuccess(res, { candidates });
 });
 
 matchesRouter.get('/', async (req, res) => {

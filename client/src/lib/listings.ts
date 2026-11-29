@@ -25,6 +25,13 @@ export type Listing = {
   };
   /** Added in Stage 4: how well you'd fit with the owner */
   fit?: number | null;
+  /** Street address: only shown to the owner and people they've matched with */
+  addressLine: string | null;
+  pincode: string | null;
+  /** Exact for the owner and matches; rounded to about 1 km for everyone else */
+  latitude: number | null;
+  longitude: number | null;
+  exactLocation?: boolean;
 };
 
 export type Bhk = '1RK' | '1BHK' | '2BHK' | '3BHK' | '4BHK';
@@ -32,7 +39,7 @@ export const BHKS: Bhk[] = ['1RK', '1BHK', '2BHK', '3BHK', '4BHK'];
 
 export type ListingInput = Omit<
   Listing,
-  'id' | 'ownerId' | 'status' | 'isBoosted' | 'createdAt' | 'owner' | 'fit'
+  'id' | 'ownerId' | 'status' | 'isBoosted' | 'createdAt' | 'owner' | 'fit' | 'exactLocation'
 >;
 
 export type ListingPage = {

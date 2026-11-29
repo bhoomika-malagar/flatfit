@@ -13,9 +13,13 @@ export function AuthBootstrap({ children }: { children: ReactNode }) {
   return children;
 }
 
-/** Wraps private routes. Guests are sent to /login, then back here after logging in. */
+/**
+ * Wraps private routes. Guests are sent to /login, then back here after logging in.
+ * Logged-in people who haven't confirmed their email are sent to /verify-email first.
+ */
 export function RequireAuth() {
   const status = useAuthStore((s) => s.status);
+  const emailVerified = useAuthStore((s) => s.user?.emailVerified);
   const location = useLocation();
 
   if (status === 'checking') return <FullPageLoader />;
@@ -23,6 +27,15 @@ export function RequireAuth() {
     const next = encodeURIComponent(location.pathname + location.search);
     return <Navigate to={`/login?next=${next}`} replace />;
   }
+  if (!emailVerified) return <Navigate to="/verify-email" replace />;
+  return <Outlet />;
+}
+
+/** Logged in, verified or not (only the verify-email page uses this). */
+export function RequireSession() {
+  const status = useAuthStore((s) => s.status);
+  if (status === 'checking') return <FullPageLoader />;
+  if (status === 'guest') return <Navigate to="/login" replace />;
   return <Outlet />;
 }
 

@@ -17,6 +17,8 @@ export type Profile = {
   moveInDate: string;
   genderPreference: 'SAME' | 'ANY';
   photoUrl: string | null;
+  /** Last time they used the app (for "Active today") */
+  lastActiveAt?: string;
   food: 'VEG' | 'EGG' | 'NON_VEG';
   cooking: Frequency;
   sleep: 'EARLY' | 'LATE' | 'VERY_LATE' | 'SHIFTS';
@@ -33,7 +35,7 @@ type Frequency = 'OFTEN' | 'SOMETIMES' | 'RARELY';
 /** The fields the quiz/profile form sends (everything except server-added ones). */
 export type ProfileInput = Omit<
   Profile,
-  'userId' | 'name' | 'isVerified' | 'intent' | 'photoUrl'
+  'userId' | 'name' | 'isVerified' | 'intent' | 'photoUrl' | 'lastActiveAt'
 > & {
   photoUrl?: string | null;
 };
@@ -59,7 +61,8 @@ export const BUDGETS = [
   { value: 'b4', label: '₹12,000+', min: 12000, max: 20000 },
 ];
 
-export const CITIES = ['Hubli', 'Dharwad', 'Bengaluru', 'Pune'];
+/** "Mysuru, Karnataka" → "Mysuru" (for headings where the state is noise) */
+export const shortCity = (city: string) => city.split(',')[0]!.trim();
 
 export const QUESTIONS: QuizQuestion[] = [
   {
@@ -86,7 +89,8 @@ export const QUESTIONS: QuizQuestion[] = [
     field: 'city',
     dimension: 'basics',
     prompt: 'Which city are you moving in?',
-    options: CITIES.map((c) => ({ value: c, label: c })),
+    help: 'Any city or town in India. You’ll only see people and rooms there.',
+    options: [], // a searchable city picker instead of buttons (see OnboardingPage)
   },
   {
     field: 'budget',

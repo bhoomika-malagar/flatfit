@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { requireAuth } from '../../middleware/auth.js';
+import { requireActiveUser, requireAuth } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
 import { sendSuccess } from '../../utils/response.js';
 import * as chat from './chat.service.js';
+import { messageLimit } from '../../middleware/userRateLimit.js';
 
 const messageSchema = z.object({
   body: z.string().trim().min(1, 'Type a message').max(2000, 'Keep it under 2000 characters'),
@@ -20,17 +21,22 @@ const pageSchema = z.object({
 
 /** Mounted at /api/matches: everything here is scoped to one match (= one conversation). */
 export const matchChatRouter = Router();
-matchChatRouter.use(requireAuth);
+matchChatRouter.use(requireAuth, requireActiveUser);
 
 matchChatRouter.get('/:id/messages', async (req, res) => {
   const { before, limit } = pageSchema.parse(req.query);
   sendSuccess(res, await chat.listMessages(String(req.params.id), req.user!.id, before, limit));
 });
 
-matchChatRouter.post('/:id/messages', validate({ body: messageSchema }), async (req, res) => {
-  const message = await chat.sendMessage(String(req.params.id), req.user!.id, req.body.body);
-  sendSuccess(res, { message }, 201);
-});
+matchChatRouter.post(
+  '/:id/messages',
+  messageLimit,
+  validate({ body: messageSchema }),
+  async (req, res) => {
+    const message = await chat.sendMessage(String(req.params.id), req.user!.id, req.body.body);
+    sendSuccess(res, { message }, 201);
+  },
+);
 
 matchChatRouter.post('/:id/read', async (req, res) => {
   sendSuccess(res, await chat.markRead(String(req.params.id), req.user!.id));
@@ -48,14 +54,14 @@ matchChatRouter.post('/:id/meetups', validate({ body: meetupSchema }), async (re
 
 /** /api/messages/:id */
 export const messagesRouter = Router();
-messagesRouter.use(requireAuth);
+messagesRouter.use(requireAuth, requireActiveUser);
 messagesRouter.delete('/:id', async (req, res) => {
   sendSuccess(res, { message: await chat.deleteMessage(String(req.params.id), req.user!.id) });
 });
 
 /** /api/meetups/:id */
 export const meetupsRouter = Router();
-meetupsRouter.use(requireAuth);
+meetupsRouter.use(requireAuth, requireActiveUser);
 meetupsRouter.patch('/:id', validate({ body: respondSchema }), async (req, res) => {
   sendSuccess(res, {
     meetup: await chat.respondToMeetup(String(req.params.id), req.user!.id, req.body.status),

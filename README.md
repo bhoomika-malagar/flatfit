@@ -9,9 +9,9 @@ FlatFit is a flatmate-matching platform for Indian cities. Most rental apps matc
 ## Tech stack
 
 **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, React Router, TanStack Query, Zustand, React Hook Form + Zod
-**Backend:** Node.js, Express 5, TypeScript, Zod, JWT, bcrypt, Socket.io
+**Backend:** Node.js, Express 5, TypeScript, Zod, JWT, bcrypt, Socket.io, express-rate-limit
 **Database:** PostgreSQL 16, Prisma 7
-**Storage:** Cloudinary (photos)
+**Services:** Cloudinary (photos), Brevo (email), Google Identity Services (sign-in), Leaflet + OpenStreetMap (maps)
 **Tooling:** ESLint, Prettier, Vitest, Supertest, Docker Compose, GitHub Actions
 
 ## Progress
@@ -24,7 +24,8 @@ FlatFit is a flatmate-matching platform for Indian cities. Most rental apps matc
 - [x] Stage 5: Real-time chat and meet-ups (Socket.io, cursor pagination, read receipts)
 - [x] Stage 6: Photos for rooms and profiles (Cloudinary signed uploads)
 - [x] Stage 7: Trust and safety: reports, blocks, ID verification, admin panel with RBAC and audit trail
-- [ ] Stage 8: Polish and deployment
+- [x] Stage 8: Email verification, Google sign-in, all Indian cities, room maps with location privacy, anti-spam and anti-scam checks
+- [ ] Stage 9: Deployment
 
 ## Run it locally
 
@@ -35,14 +36,16 @@ git clone https://github.com/bhoomika-malagar/flatfit.git
 cd flatfit
 npm install                          # installs client + server, generates the Prisma client
 cp server/.env.example server/.env   # Windows PowerShell: copy server\.env.example server\.env
-                                     # optional: add Cloudinary keys to server/.env for photo uploads
+                                     # optional: Cloudinary, Brevo and Google keys (see docs/stages/STAGE-6.md and STAGE-8.md)
 npm run db:up                        # starts Postgres in Docker
 npm run db:migrate -w server         # creates the tables
-npm run db:seed -w server            # demo people and rooms in Hubli
+npm run db:seed -w server            # demo people and rooms in Hubballi
 npm run dev                          # API on :4000, web app on :5173
 ```
 
 Open http://localhost:5173. The footer should say **"API and database online"**.
+
+New accounts must confirm their email. Without a Brevo key, the 6-digit code is printed in the terminal running `npm run dev`.
 
 **Demo logins** (password `flatmate123` for all):
 

@@ -66,7 +66,33 @@ export async function changePassword(req: Request, res: Response) {
 }
 
 export async function deleteAccount(req: Request, res: Response) {
-  await auth.deleteAccount(req.user!.id, req.body.password);
+  await auth.deleteAccount(req.user!.id, req.body.password, req.body.confirm);
   clearSession(res);
   res.status(204).end();
+}
+
+export async function sendVerification(req: Request, res: Response) {
+  await auth.sendVerificationCode(req.user!.id);
+  res.status(204).end();
+}
+
+export async function verifyEmail(req: Request, res: Response) {
+  sendSuccess(res, { user: await auth.verifyEmail(req.user!.id, req.body.code) });
+}
+
+export async function forgotPassword(req: Request, res: Response) {
+  await auth.forgotPassword(req.body.email);
+  // Same answer whether or not the email exists
+  sendSuccess(res, { message: 'If that email has an account, we sent a code to it.' });
+}
+
+export async function resetPassword(req: Request, res: Response) {
+  await auth.resetPassword(req.body.email, req.body.code, req.body.newPassword);
+  res.status(204).end();
+}
+
+export async function google(req: Request, res: Response) {
+  const { isNew, ...session } = await auth.googleLogin(req.body.credential, req.body.intent);
+  res.cookie(REFRESH_COOKIE, session.refreshToken, cookieOptions);
+  sendSuccess(res, { user: session.user, accessToken: session.accessToken, isNew });
 }

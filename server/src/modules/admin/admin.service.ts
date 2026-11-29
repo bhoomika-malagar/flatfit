@@ -1,6 +1,7 @@
 import { prisma } from '../../lib/prisma.js';
 import { ApiError } from '../../utils/ApiError.js';
 import type { ReportStatus, VerificationStatus } from '../../generated/prisma/client.js';
+import { destroyImages } from '../../lib/cloudinaryAdmin.js';
 
 const person = {
   select: { id: true, name: true, email: true, isVerified: true, isSuspended: true },
@@ -70,6 +71,7 @@ export async function reviewVerification(
       ? [prisma.user.update({ where: { id: v.userId }, data: { isVerified: true } })]
       : []),
   ]);
+  destroyImages([v.docPhotoUrl]); // the ID photo itself is deleted too, not just our link to it
   return updated;
 }
 
