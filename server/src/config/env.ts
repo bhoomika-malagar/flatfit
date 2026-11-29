@@ -32,7 +32,11 @@ const envSchema = z.object({
   CLOUDINARY_API_KEY: z.string().min(1).optional(),
   CLOUDINARY_API_SECRET: z.string().min(1).optional(),
 
-  // Email (Stage 8). Without BREVO_API_KEY, codes are printed in the server terminal instead.
+  // Email (Stage 8). FlatFit's Gmail via the Gmail API (run `npm run gmail:connect -w server`),
+  // or Brevo as a backup. With neither, codes are printed in the server terminal instead.
+  GMAIL_CLIENT_ID: z.string().min(1).optional(),
+  GMAIL_CLIENT_SECRET: z.string().min(1).optional(),
+  GMAIL_REFRESH_TOKEN: z.string().min(1).optional(),
   BREVO_API_KEY: z.string().min(1).optional(),
   MAIL_FROM_EMAIL: z.string().email().optional(),
   MAIL_FROM_NAME: z.string().default('FlatFit'),

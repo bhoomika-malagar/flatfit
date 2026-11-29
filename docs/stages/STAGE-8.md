@@ -51,6 +51,8 @@ Both are optional. Without them the app still works: codes are printed in the AP
 
 ### 1. Real emails with Brevo (free, 300 emails a day)
 
+> Update (Stage 9): FlatFit now sends from its own Gmail through the Gmail API. Brevo still works as a backup. See `STAGE-9.md`.
+
 1. Sign up at **brevo.com**.
 2. **Senders, Domains & Dedicated IPs → Senders → Add a sender.** Use your own email (for example your Gmail) and click the confirmation link Brevo sends you. Brevo only sends from verified senders.
 3. **SMTP & API → API Keys → Generate a new API key.** Copy it (it's shown once).

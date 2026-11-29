@@ -20,6 +20,30 @@
 | Email    | Brevo        | 300 emails/day                                      |
 | Pinger   | cron-job.org | Visits the API every 10 minutes so it doesn't sleep |
 
+## Emails from FlatFit's Gmail
+
+Codes are sent from a FlatFit Gmail (for example `flatfit.app@gmail.com`) using the **Gmail API**, not SMTP. Render's free plan blocks the SMTP ports, so "Gmail + app password" would work on your laptop and fail once deployed. The Gmail API uses normal HTTPS. And because Gmail itself sends the email, spam filters trust it more than a third-party service sending "on behalf of" a Gmail address.
+
+Do this once, signed in to Google as **the FlatFit Gmail** (use an incognito window so your personal account doesn't get mixed in):
+
+1. **console.cloud.google.com** → project dropdown → **New Project** → `FlatFit Mail` → Create, then select it. (A separate project keeps this apart from the Google sign-in setup.)
+2. Search **Gmail API** → **Enable**.
+3. Search **OAuth consent screen** → **Get started**: app name `FlatFit`, support email the FlatFit Gmail, audience **External**, contact email the FlatFit Gmail → Create.
+4. **Audience** → **Publish app** → Confirm. (In "Testing" mode Google expires the token after 7 days. Published, it lasts until you revoke it. No review is needed because only FlatFit's own account will use it.)
+5. **Clients** → **Create client** → type **Desktop app**, name `FlatFit mailer` → Create. Copy the **Client ID** and **Client secret**.
+6. In `server\.env`:
+   ```
+   MAIL_FROM_EMAIL=flatfit.app@gmail.com
+   GMAIL_CLIENT_ID=...apps.googleusercontent.com
+   GMAIL_CLIENT_SECRET=GOCSPX-...
+   ```
+7. Run `npm run gmail:connect -w server`. Open the link it prints, sign in as the FlatFit Gmail, then:
+   - Google warns **"Google hasn't verified this app"**: that's expected for your own app. Click **Advanced → Go to FlatFit (unsafe)**.
+   - Tick **Send email on your behalf** → Continue.
+8. The terminal prints `GMAIL_REFRESH_TOKEN=...`. Paste that line into `server\.env`, restart `npm run dev`, and sign up with any email to test.
+
+The token can only **send** email (the `gmail.send` permission). It can't read FlatFit's inbox. To cut it off, remove FlatFit at myaccount.google.com/permissions.
+
 ## What changed in the code
 
 - **`vercel.json`** (repo root): how Vercel builds the site, forwarding `/api/*` to Render, sending every other path to `index.html` (so refreshing `/rooms/abc` works), and **switching off Vercel's caching of API responses**.
@@ -64,7 +88,7 @@ Then **close that terminal** (the trash-can icon). It's pointing at the live dat
    - `DATABASE_URL`: your Neon string from step 1
    - `CLIENT_URL`: `https://flatfit.vercel.app` (you'll confirm the exact address in step 4)
    - `GOOGLE_CLIENT_ID`, `CLOUDINARY_*`: copy from your `server\.env`
-   - `BREVO_API_KEY`, `MAIL_FROM_EMAIL`: from Brevo (see Stage 8), or leave empty for now
+   - `MAIL_FROM_EMAIL`, `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`: copy from your `server\.env` (see "Emails from FlatFit's Gmail" below), or leave empty for now
 4. Click **Apply**. The first build takes about 5 minutes.
 5. Open `https://flatfit-api.onrender.com/api/health` (use your service's address from the top of its Render page). You should see `"database":"up"`.
 
@@ -105,7 +129,7 @@ Close that terminal afterwards.
 ### 8. Check everything works
 
 - [ ] The footer says "API and database online"
-- [ ] Sign up: the code arrives by email (or, without Brevo, appears in Render → Logs)
+- [ ] Sign up: the code arrives by email from the FlatFit Gmail (or, without the Gmail setup, appears in Render → Logs)
 - [ ] Continue with Google works
 - [ ] Demo login `demo@flatfit.demo` / `flatmate123`, Discover shows people
 - [ ] Refresh the page on `/rooms`: you stay logged in (the cookie works)
@@ -125,4 +149,5 @@ From now on, **every `git push` to main redeploys both** Vercel and Render autom
 6. **Where do secrets live?** In each platform's environment variables, never in git. The server validates them at startup and refuses to run with a placeholder JWT secret.
 7. **What's the cold-start problem and how did you handle it?** Free Render services sleep after 15 idle minutes, and the next request waits ~30–50 seconds while it wakes. A scheduled ping to `/api/health` every 10 minutes keeps it awake. The real fix would be a paid always-on instance.
 8. **What happens on `git push`?** Vercel and Render both watch the `main` branch. Vercel builds the website; Render builds the API, runs migrations and swaps to the new version once `/api/health` answers, so there's no downtime. GitHub Actions runs lint, typecheck and tests on the same push.
-9. **How would this scale?** Add more API instances behind Render's load balancer; Socket.io would then need a Redis adapter so a message sent on one instance reaches people connected to another. Use Neon's connection pooler for many connections, and move the expiry job to a dedicated cron service so it doesn't run once per instance.
+9. **Why the Gmail API instead of SMTP or an email service?** Free hosts block SMTP ports to stop spam, so SMTP fails after deploying. The Gmail API is plain HTTPS, sends from FlatFit's real address, and Gmail-sent mail passes spam checks. It uses OAuth: the server keeps a refresh token limited to "send email", swaps it for a 1-hour access token when needed, and never knows the Gmail password. The limit is roughly 500 emails a day; a growing app would move to a service like Amazon SES with its own domain. `sendEmail()` hides which provider is used, so that's a one-file change.
+10. **How would this scale?** Add more API instances behind Render's load balancer; Socket.io would then need a Redis adapter so a message sent on one instance reaches people connected to another. Use Neon's connection pooler for many connections, and move the expiry job to a dedicated cron service so it doesn't run once per instance.

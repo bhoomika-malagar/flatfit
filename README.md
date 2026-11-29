@@ -11,7 +11,7 @@ FlatFit is a flatmate-matching platform for Indian cities. Most rental apps matc
 **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, React Router, TanStack Query, Zustand, React Hook Form + Zod
 **Backend:** Node.js, Express 5, TypeScript, Zod, JWT, bcrypt, Socket.io, express-rate-limit
 **Database:** PostgreSQL 16, Prisma 7
-**Services:** Cloudinary (photos), Brevo (email), Google Identity Services (sign-in), Leaflet + OpenStreetMap (maps)
+**Services:** Cloudinary (photos), Gmail API (email), Google Identity Services (sign-in), Leaflet + OpenStreetMap (maps)
 **Tooling:** ESLint, Prettier, Vitest, Supertest, Docker Compose, GitHub Actions
 **Hosting:** Vercel (website), Render (API), Neon (PostgreSQL)
 
@@ -37,7 +37,7 @@ git clone https://github.com/bhoomika-malagar/flatfit.git
 cd flatfit
 npm install                          # installs client + server, generates the Prisma client
 cp server/.env.example server/.env   # Windows PowerShell: copy server\.env.example server\.env
-                                     # optional: Cloudinary, Brevo and Google keys (see docs/stages/STAGE-6.md and STAGE-8.md)
+                                     # optional: Cloudinary, Gmail and Google keys (see docs/stages/STAGE-6, 8 and 9)
 npm run db:up                        # starts Postgres in Docker
 npm run db:migrate -w server         # creates the tables
 npm run db:seed -w server            # demo people and rooms in Hubballi
@@ -46,7 +46,7 @@ npm run dev                          # API on :4000, web app on :5173
 
 Open http://localhost:5173. The footer should say **"API and database online"**.
 
-New accounts must confirm their email. Without a Brevo key, the 6-digit code is printed in the terminal running `npm run dev`.
+New accounts must confirm their email. Until FlatFit's Gmail is connected (STAGE-9.md), the 6-digit code is printed in the terminal running `npm run dev`.
 
 **Demo logins** (password `flatmate123` for all):
 
