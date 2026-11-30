@@ -154,6 +154,15 @@ enum Pets {
 
 /// One profile per user (1:1). userId is both the primary key and the foreign key.
 /// Basics + the quiz answers live in one table because matching reads them together.
+// How long someone plans to live in the flat (a plan, like budget, not a FLATS habit)
+enum StayLength {
+  SHORT // under 6 months
+  MEDIUM // 6 to 12 months
+  LONG // 1 to 2 years
+  VERY_LONG // more than 2 years
+  FLEXIBLE // not sure yet: fits everyone
+}
+
 model Profile {
   userId           String           @id
   age              Int
@@ -166,6 +175,7 @@ model Profile {
   budgetMax        Int
   moveInDate       DateTime
   genderPreference GenderPreference @default(ANY)
+  stayLength       StayLength       @default(FLEXIBLE)
   photoUrl         String? // Stage 6: Cloudinary URL of the profile photo
 
   // Lifestyle quiz (FLATS)

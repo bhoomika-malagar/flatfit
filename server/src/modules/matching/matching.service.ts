@@ -26,6 +26,19 @@ async function requireMyProfile(userId: string) {
  * same city, overlapping budgets, both gender preferences respected,
  * move-in dates within 60 days, no smoking/pet dealbreakers, not already swiped.
  */
+/**
+ * Stay plans that can live together. Plans one step apart are fine
+ * (6–12 months with 1–2 years); two or more steps apart is a real clash
+ * (a 3-month stay leaves the other person hunting again, or stuck with the lease).
+ * "Not sure yet" fits everyone.
+ */
+const STAY_ORDER = ['SHORT', 'MEDIUM', 'LONG', 'VERY_LONG'] as const;
+export function compatibleStays(mine: Profile['stayLength']): Profile['stayLength'][] {
+  if (mine === 'FLEXIBLE') return [...STAY_ORDER, 'FLEXIBLE'];
+  const i = STAY_ORDER.indexOf(mine);
+  return [...STAY_ORDER.filter((_, j) => Math.abs(i - j) <= 1), 'FLEXIBLE'];
+}
+
 function hardFilters(
   me: Profile,
   hidden: string[],
@@ -52,6 +65,7 @@ function hardFilters(
         lte: new Date(me.moveInDate.getTime() + MOVE_IN_WINDOW_DAYS * DAY),
       },
     },
+    { stayLength: { in: compatibleStays(me.stayLength) } },
     // Their preference must accept me…
     { OR: [{ genderPreference: 'ANY' }, { gender: me.gender }] },
     // …and haven't been swiped by me yet

@@ -17,6 +17,7 @@ const base = z.object({
   budgetMax: z.coerce.number().int().min(1000).max(200000),
   moveInDate: upcomingDate,
   genderPreference: z.enum(['SAME', 'ANY']).default('ANY'),
+  stayLength: z.enum(['SHORT', 'MEDIUM', 'LONG', 'VERY_LONG', 'FLEXIBLE']).default('FLEXIBLE'),
   photoUrl: cloudinaryImageUrl.nullable().optional(), // null removes the photo
 
   food: z.enum(['VEG', 'EGG', 'NON_VEG']),

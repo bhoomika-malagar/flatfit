@@ -51,6 +51,27 @@ describe('GET /api/matches/candidates', () => {
     ).toEqual(['ok']);
   });
 
+  it('hides people whose stay plans clash, and "not sure yet" fits everyone', async () => {
+    const me = await person('me@example.com'); // stayLength LONG (1–2 years)
+    await person('short@example.com', { stayLength: 'SHORT' }); // 2 steps away: hidden
+    await person('medium@example.com', { stayLength: 'MEDIUM' }); // 1 step: fine
+    await person('verylong@example.com', { stayLength: 'VERY_LONG' }); // 1 step: fine
+    await person('unsure@example.com', { stayLength: 'FLEXIBLE' });
+
+    const names = (
+      await request(app).get('/api/matches/candidates').set(auth(me.token))
+    ).body.data.candidates
+      .map((c: { profile: { name: string } }) => c.profile.name)
+      .sort();
+    expect(names).toEqual(['medium', 'unsure', 'verylong']);
+
+    // Someone who isn't sure sees everyone, including the short stay
+    const unsure = await person('flex@example.com', { stayLength: 'FLEXIBLE' });
+    const theirs = (await request(app).get('/api/matches/candidates').set(auth(unsure.token))).body
+      .data.candidates;
+    expect(theirs).toHaveLength(5);
+  });
+
   it('asks for the quiz first if I have no profile', async () => {
     const { accessToken } = await registerUser();
     const res = await request(app).get('/api/matches/candidates').set(auth(accessToken));

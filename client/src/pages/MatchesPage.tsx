@@ -4,7 +4,7 @@ import { AppShell } from '@/components/app/AppShell';
 import { Avatar, PageTitle, ScoreBreakdown } from '@/components/app/bits';
 import { buttonClasses } from '@/components/ui/buttonClasses';
 import { FLATS } from '@/lib/flats';
-import { colorFor, formatDate, rupees } from '@/lib/profile';
+import { colorFor, formatDate, rupees, STAY_CHIP } from '@/lib/profile';
 import { useMatches, useUnmatch, type Match } from '@/hooks/useMatching';
 
 /** People who liked you back. GET /api/matches, DELETE /api/matches/:id */
@@ -75,7 +75,8 @@ function MatchCard({ match: m }: { match: Match }) {
         </h2>
         <p className="text-sm text-ink-soft">{p.occupation}</p>
         <p className="mt-1 text-sm text-ink-soft">
-          {rupees(p.budgetMin)}–{rupees(p.budgetMax)}, moving {formatDate(p.moveInDate)}
+          {rupees(p.budgetMin)}–{rupees(p.budgetMax)}, moving {formatDate(p.moveInDate)},{' '}
+          {STAY_CHIP[p.stayLength].toLowerCase()}
         </p>
 
         {/* One segment per FLATS dimension; width = its share of the score */}

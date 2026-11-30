@@ -16,6 +16,7 @@ export type Profile = {
   budgetMax: number;
   moveInDate: string;
   genderPreference: 'SAME' | 'ANY';
+  stayLength: StayLength;
   photoUrl: string | null;
   /** Last time they used the app (for "Active today") */
   lastActiveAt?: string;
@@ -31,6 +32,16 @@ export type Profile = {
   pets: 'HAVE' | 'OK' | 'PREFER_NOT' | 'ALLERGIC';
 };
 type Frequency = 'OFTEN' | 'SOMETIMES' | 'RARELY';
+export type StayLength = 'SHORT' | 'MEDIUM' | 'LONG' | 'VERY_LONG' | 'FLEXIBLE';
+
+/** Short labels for chips: "Staying 1–2 years" */
+export const STAY_CHIP: Record<StayLength, string> = {
+  SHORT: 'Staying under 6 months',
+  MEDIUM: 'Staying 6–12 months',
+  LONG: 'Staying 1–2 years',
+  VERY_LONG: 'Staying 2+ years',
+  FLEXIBLE: 'Stay length flexible',
+};
 
 /** The fields the quiz/profile form sends (everything except server-added ones). */
 export type ProfileInput = Omit<
@@ -98,6 +109,19 @@ export const QUESTIONS: QuizQuestion[] = [
     prompt: 'What can you spend on rent each month?',
     help: 'Your share only, not the whole flat.',
     options: BUDGETS,
+  },
+  {
+    field: 'stayLength',
+    dimension: 'basics',
+    prompt: 'How long do you want to stay?',
+    help: 'You’ll only see people whose plans are close to yours, so nobody is left looking again in three months.',
+    options: [
+      { value: 'SHORT', label: 'Less than 6 months' },
+      { value: 'MEDIUM', label: '6 months to a year' },
+      { value: 'LONG', label: '1 to 2 years' },
+      { value: 'VERY_LONG', label: 'More than 2 years' },
+      { value: 'FLEXIBLE', label: 'Not sure yet' },
+    ],
   },
   {
     field: 'food',

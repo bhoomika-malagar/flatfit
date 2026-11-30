@@ -7,7 +7,15 @@ import { Avatar, Chip, VerifiedTick } from '@/components/app/bits';
 import { buttonClasses } from '@/components/ui/buttonClasses';
 import { Field } from '@/components/ui/Field';
 import { FLATS, type FlatsKey } from '@/lib/flats';
-import { answerLabel, colorFor, formatDate, rupees, shortCity, type Profile } from '@/lib/profile';
+import {
+  answerLabel,
+  colorFor,
+  formatDate,
+  rupees,
+  shortCity,
+  type Profile,
+  STAY_CHIP,
+} from '@/lib/profile';
 import { api, ApiRequestError } from '@/lib/api';
 import { useAuthStore } from '@/store/auth';
 import { useLogout } from '@/hooks/useAuth';
@@ -78,6 +86,7 @@ export function ProfilePage() {
                     {rupees(profile.budgetMin)}–{rupees(profile.budgetMax)}
                   </Chip>
                   <Chip>Moving {formatDate(profile.moveInDate)}</Chip>
+                  <Chip>{STAY_CHIP[profile.stayLength]}</Chip>
                   <Chip>{shortCity(profile.city)}</Chip>
                   {profile.areas.map((a) => (
                     <Chip key={a}>{a}</Chip>

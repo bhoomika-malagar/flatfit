@@ -5,7 +5,7 @@ import { AppShell } from '@/components/app/AppShell';
 import { Avatar, Chip, ScoreBreakdown } from '@/components/app/bits';
 import { buttonClasses } from '@/components/ui/buttonClasses';
 import { ApiRequestError } from '@/lib/api';
-import { colorFor, formatDate, rupees } from '@/lib/profile';
+import { colorFor, formatDate, rupees, STAY_CHIP } from '@/lib/profile';
 import { activeLabel } from '@/lib/dates';
 import { useAuthStore } from '@/store/auth';
 import { ReportDialog } from '@/components/safety/ReportDialog';
@@ -320,6 +320,7 @@ function SwipeCard({
           {rupees(p.budgetMin)}–{rupees(p.budgetMax)}
         </Chip>
         <Chip>Moving {formatDate(p.moveInDate)}</Chip>
+        <Chip>{STAY_CHIP[p.stayLength]}</Chip>
         <Chip>{p.intent === 'HAVE_ROOM' ? 'Has a room' : 'Looking too'}</Chip>
         {p.lastActiveAt && <Chip>{activeLabel(p.lastActiveAt)}</Chip>}
       </div>

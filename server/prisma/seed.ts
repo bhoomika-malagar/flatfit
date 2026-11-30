@@ -53,6 +53,7 @@ const people: Person[] = [
     name: 'Aditi Rao',
     verified: true,
     profile: {
+      stayLength: 'LONG',
       ...woman,
       ...lifestyle,
       age: 22,
@@ -70,6 +71,7 @@ const people: Person[] = [
     intent: 'HAVE_ROOM',
     verified: true,
     profile: {
+      stayLength: 'LONG',
       ...woman,
       ...lifestyle,
       food: 'EGG',
@@ -90,6 +92,7 @@ const people: Person[] = [
     name: 'Ananya Desai',
     verified: true,
     profile: {
+      stayLength: 'VERY_LONG',
       ...woman,
       ...lifestyle,
       food: 'VEG',
@@ -109,6 +112,7 @@ const people: Person[] = [
     intent: 'HAVE_ROOM',
     verified: true,
     profile: {
+      stayLength: 'MEDIUM',
       ...woman,
       ...lifestyle,
       sleep: 'SHIFTS',
@@ -145,6 +149,7 @@ const people: Person[] = [
     key: 'kavya',
     name: 'Kavya Hegde',
     profile: {
+      stayLength: 'MEDIUM',
       ...woman,
       ...lifestyle,
       sleep: 'LATE',
@@ -186,6 +191,7 @@ const people: Person[] = [
     name: 'Karthik Naik',
     intent: 'HAVE_ROOM',
     profile: {
+      stayLength: 'LONG',
       ...lifestyle,
       gender: 'MAN',
       genderPreference: 'SAME',

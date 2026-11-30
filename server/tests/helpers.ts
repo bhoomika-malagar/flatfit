@@ -40,6 +40,7 @@ export const sampleProfile = {
   budgetMax: 10000,
   moveInDate: daysFromNow(40),
   genderPreference: 'SAME',
+  stayLength: 'LONG',
   food: 'EGG',
   cooking: 'SOMETIMES',
   sleep: 'EARLY',
