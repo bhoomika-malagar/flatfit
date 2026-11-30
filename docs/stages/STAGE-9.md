@@ -3,9 +3,9 @@
 ## How it's hosted
 
 ```
- Browser ──► Vercel (flatfit.vercel.app)
+ Browser ──► Vercel (flatfit-chi.vercel.app)
               │  React website, served from Vercel's global CDN
-              │  /api/*  ──forwarded──►  Render (flatfit-api.onrender.com)
+              │  /api/*  ──forwarded──►  Render (flatfit-api-nssf.onrender.com)
               │                            Express API + listing-expiry job
  Browser ─────────── live chat (WebSocket) ──►┘        │
                                                        ▼
@@ -43,7 +43,7 @@ Do this once, signed in to Google as **the FlatFit Gmail** (use an incognito win
 8. The terminal prints `GMAIL_REFRESH_TOKEN=...`. Paste that line into `server\.env`, restart `npm run dev`, and sign up with any email to test.
 
 9. **After the website is live**, publish so the token stops expiring (Testing-mode tokens last 7 days):
-   - **Branding** → Application home page `https://flatfit.vercel.app`, Application privacy policy link `https://flatfit.vercel.app/privacy`, Authorised domains → **Add domain** `flatfit.vercel.app` → Save.
+   - **Branding** → Application home page `https://flatfit-chi.vercel.app`, Application privacy policy link `https://flatfit-chi.vercel.app/privacy`, Authorised domains → **Add domain** `flatfit-chi.vercel.app` → Save.
    - **Audience** → **Publish app** → Confirm. (If it's still grey, hover over it: the tooltip names what's missing.)
    - Run `npm run gmail:connect -w server` again and put the new `GMAIL_REFRESH_TOKEN` in `server\.env` and on Render.
 
@@ -91,13 +91,13 @@ Then **close that terminal** (the trash-can icon). It's pointing at the live dat
 2. **New → Blueprint** → pick the `flatfit` repository. Render finds `render.yaml` and shows a service called **flatfit-api**.
 3. Fill in the values it asks for:
    - `DATABASE_URL`: your Neon string from step 1
-   - `CLIENT_URL`: `https://flatfit.vercel.app` (you'll confirm the exact address in step 4)
+   - `CLIENT_URL`: `https://flatfit-chi.vercel.app` (you'll confirm the exact address in step 4)
    - `GOOGLE_CLIENT_ID`, `CLOUDINARY_*`: copy from your `server\.env`
    - `MAIL_FROM_EMAIL`, `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`: copy from your `server\.env` (see "Emails from FlatFit's Gmail" below), or leave empty for now
 4. Click **Apply**. The first build takes about 5 minutes.
-5. Open `https://flatfit-api.onrender.com/api/health` (use your service's address from the top of its Render page). You should see `"database":"up"`.
+5. Open `https://flatfit-api-nssf.onrender.com/api/health` (use your service's address from the top of its Render page). You should see `"database":"up"`.
 
-**If the address isn't exactly `flatfit-api.onrender.com`** (Render adds letters when a name is taken), put your real address in `vercel.json` (the `/api` rewrite), commit and push.
+**If the address isn't exactly `flatfit-api-nssf.onrender.com`** (Render adds letters when a name is taken), put your real address in `vercel.json` (the `/api` rewrite), commit and push.
 
 ### 4. Vercel (website)
 
@@ -105,20 +105,20 @@ Then **close that terminal** (the trash-can icon). It's pointing at the live dat
 2. **Add New → Project** → import `flatfit`. Leave **Root Directory** as it is (`./`); `vercel.json` already has the build settings.
 3. Open **Environment Variables** and add:
    - `VITE_GOOGLE_CLIENT_ID`: your Google Client ID
-   - `VITE_SOCKET_URL`: `https://flatfit-api.onrender.com` (your Render address)
-4. Click **Deploy**. You get an address like `https://flatfit.vercel.app`.
+   - `VITE_SOCKET_URL`: `https://flatfit-api-nssf.onrender.com` (your Render address)
+4. Click **Deploy**. You get an address like `https://flatfit-chi.vercel.app`.
 5. If it's different from what you put in `CLIENT_URL` on Render, update it there (Render → flatfit-api → Environment), and Render redeploys.
 
 ### 5. Google sign-in
 
-Google Cloud console → **Clients** → your client → **Authorised JavaScript origins** → add `https://flatfit.vercel.app` → Save. It can take a few minutes to start working.
+Google Cloud console → **Clients** → your client → **Authorised JavaScript origins** → add `https://flatfit-chi.vercel.app` → Save. It can take a few minutes to start working.
 
 While the consent screen is in **Testing**, only test users can use Google sign-in. To let anyone in, click **Publish app** on the Audience page. For basic sign-in (email and name only), Google doesn't need a review.
 
 ### 6. Keep the API awake
 
 1. Go to **cron-job.org** → sign up (free).
-2. **Create cronjob**: URL `https://flatfit-api.onrender.com/api/health`, schedule **every 10 minutes**, save.
+2. **Create cronjob**: URL `https://flatfit-api-nssf.onrender.com/api/health`, schedule **every 10 minutes**, save.
 
 ### 7. Make yourself admin on the live site
 

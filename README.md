@@ -4,6 +4,29 @@
 
 FlatFit is a flatmate-matching platform for Indian cities. Most rental apps match on the flat: rent, location, BHK. FlatFit matches on how people actually live: food habits, sleep schedule, smoking, tidiness and guests (the **FLATS** dimensions). It shows a compatibility score that explains itself, before anyone signs an 11-month rent agreement.
 
+## Try it live
+
+**https://flatfit-chi.vercel.app**
+
+| Account                           | Email                | Password      |
+| --------------------------------- | -------------------- | ------------- |
+| Demo user (has matches and chats) | `demo@flatfit.demo`  | `flatmate123` |
+| Admin (reports, ID checks)        | `admin@flatfit.demo` | `flatmate123` |
+
+Or sign up with your own email or Google. Runs on free hosting, so the first visit can take up to a minute while the server wakes up.
+
+![FlatFit landing page](docs/screenshots/landing.png)
+![Discover: a match with its FLATS score explained](docs/screenshots/discover.png)
+
+## What it does
+
+- **Lifestyle quiz and explainable matching:** five FLATS dimensions scored out of 100, with a reason for every point. Hard filters for city, budget, move-in date, stay length, gender preference and dealbreakers run in the database query.
+- **Swipe, match, chat:** mutual likes create a match (race-safe with a unique pair constraint). Real-time chat over Socket.io with typing indicators, read receipts and meet-up proposals.
+- **Rooms:** full CRUD with search, filters, pagination, Cloudinary photos and a map pin. The exact address is shown only to the owner and their matches; everyone else sees a ~1 km area.
+- **Accounts:** email verification and password reset with 6-digit codes sent from FlatFit's Gmail (Gmail API), Google sign-in, JWT access tokens with rotating refresh cookies and reuse detection.
+- **Trust and safety:** reports, blocks, ID verification, an admin panel with role-based access and an audit trail, instant suspension, scam warnings, contact-info filtering and per-user rate limits.
+- **Quality:** 94 API tests (Vitest + Supertest against a real Postgres), strict TypeScript end to end, CI on every push, automatic deploys.
+
 > Full problem statement, data model and roadmap: [`docs/PROJECT_BRIEF.md`](docs/PROJECT_BRIEF.md)
 
 ## Tech stack
@@ -26,7 +49,7 @@ FlatFit is a flatmate-matching platform for Indian cities. Most rental apps matc
 - [x] Stage 6: Photos for rooms and profiles (Cloudinary signed uploads)
 - [x] Stage 7: Trust and safety: reports, blocks, ID verification, admin panel with RBAC and audit trail
 - [x] Stage 8: Email verification, Google sign-in, all Indian cities, room maps with location privacy, anti-spam and anti-scam checks
-- [ ] Stage 9: Deployment on Vercel, Render and Neon (guide: [`docs/stages/STAGE-9.md`](docs/stages/STAGE-9.md))
+- [x] Stage 9: Deployed on Vercel, Render and Neon, with emails from FlatFit's Gmail (guide: [`docs/stages/STAGE-9.md`](docs/stages/STAGE-9.md))
 
 ## Run it locally
 
