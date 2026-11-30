@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router';
 import { LandingPage } from './pages/LandingPage';
+import { PrivacyPage } from './pages/PrivacyPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ForgotPasswordPage, LoginPage, SignupPage, VerifyEmailPage } from './pages/auth/AuthPages';
 import { OnboardingPage } from './pages/OnboardingPage';
@@ -28,6 +29,7 @@ export function App() {
       <Routes>
         {/* Anyone */}
         <Route path="/" element={<LandingPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
 
         {/* Only when logged out */}
         <Route element={<GuestOnly />}>

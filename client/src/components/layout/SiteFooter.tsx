@@ -22,13 +22,18 @@ export function SiteFooter() {
         >
           <ul className="space-y-2">
             <li>
-              <a className="hover:underline" href="#how-it-works">
+              <a className="hover:underline" href="/#how-it-works">
                 How it works
               </a>
             </li>
             <li>
               <Link className="hover:underline" to="/signup">
                 Take the quiz
+              </Link>
+            </li>
+            <li>
+              <Link className="hover:underline" to="/privacy">
+                Privacy policy
               </Link>
             </li>
             <li>

@@ -29,7 +29,7 @@ Do this once, signed in to Google as **the FlatFit Gmail** (use an incognito win
 1. **console.cloud.google.com** → project dropdown → **New Project** → `FlatFit Mail` → Create, then select it. (A separate project keeps this apart from the Google sign-in setup.)
 2. Search **Gmail API** → **Enable**.
 3. Search **OAuth consent screen** → **Get started**: app name `FlatFit`, support email the FlatFit Gmail, audience **External**, contact email the FlatFit Gmail → Create.
-4. **Audience** → **Publish app** → Confirm. (In "Testing" mode Google expires the token after 7 days. Published, it lasts until you revoke it. No review is needed because only FlatFit's own account will use it.)
+4. **Audience** → **Test users** → **Add users** → the FlatFit Gmail → Save. (Google only lets you **publish** once the app has a public home page and privacy policy, which we get after deploying; see step 9.)
 5. **Clients** → **Create client** → type **Desktop app**, name `FlatFit mailer` → Create. Copy the **Client ID** and **Client secret**.
 6. In `server\.env`:
    ```
@@ -41,6 +41,11 @@ Do this once, signed in to Google as **the FlatFit Gmail** (use an incognito win
    - Google warns **"Google hasn't verified this app"**: that's expected for your own app. Click **Advanced → Go to FlatFit (unsafe)**.
    - Tick **Send email on your behalf** → Continue.
 8. The terminal prints `GMAIL_REFRESH_TOKEN=...`. Paste that line into `server\.env`, restart `npm run dev`, and sign up with any email to test.
+
+9. **After the website is live**, publish so the token stops expiring (Testing-mode tokens last 7 days):
+   - **Branding** → Application home page `https://flatfit.vercel.app`, Application privacy policy link `https://flatfit.vercel.app/privacy`, Authorised domains → **Add domain** `flatfit.vercel.app` → Save.
+   - **Audience** → **Publish app** → Confirm. (If it's still grey, hover over it: the tooltip names what's missing.)
+   - Run `npm run gmail:connect -w server` again and put the new `GMAIL_REFRESH_TOKEN` in `server\.env` and on Render.
 
 The token can only **send** email (the `gmail.send` permission). It can't read FlatFit's inbox. To cut it off, remove FlatFit at myaccount.google.com/permissions.
 
