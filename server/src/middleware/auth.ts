@@ -44,7 +44,7 @@ export function requireRole(...roles: Role[]): RequestHandler {
 export const requireActiveUser: RequestHandler = async (req, _res, next) => {
   const user = await prisma.user.findUnique({
     where: { id: req.user!.id },
-    select: { emailVerified: true, isSuspended: true },
+    select: { emailVerified: true, isSuspended: true, isDemo: true },
   });
   if (!user) throw ApiError.unauthorized();
   if (user.isSuspended) {
@@ -52,6 +52,26 @@ export const requireActiveUser: RequestHandler = async (req, _res, next) => {
   }
   if (!user.emailVerified) {
     throw new ApiError(403, 'EMAIL_NOT_VERIFIED', 'Confirm your email to continue');
+  }
+  req.user!.isDemo = user.isDemo; // services use it to keep demo and real people apart
+  next();
+};
+
+/**
+ * The shared demo login is public, so anything that would lock others out or
+ * upload content (password, deleting the account, photos, ID documents) is off.
+ */
+export const blockDemo: RequestHandler = async (req, _res, next) => {
+  const user = await prisma.user.findUnique({
+    where: { id: req.user!.id },
+    select: { isDemo: true },
+  });
+  if (user?.isDemo) {
+    throw new ApiError(
+      403,
+      'DEMO_ACCOUNT',
+      "The shared demo account can't do this. Sign up to try it with your own account.",
+    );
   }
   next();
 };

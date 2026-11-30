@@ -11,7 +11,7 @@
  * Discover creates a match straight away. The demo account is already matched
  * with Meera, with a short chat and a meet-up request waiting.
  *
- * Admin login → admin@flatfit.demo / flatmate123
+ * Admin: make your own account an admin with `npm run make-admin -w server -- you@example.com`
  * Has two open reports and two ID verification requests waiting in the Admin panel.
  */
 import bcrypt from 'bcryptjs';
@@ -362,6 +362,7 @@ async function main() {
         passwordHash,
         intent: p.intent ?? 'NEED_ROOM',
         isVerified: p.verified ?? false,
+        isDemo: true,
         emailVerified: true,
         lastActiveAt: hoursAgo(people.indexOf(p) * 7),
         profile: { create: { ...p.profile, city: CITY } },
@@ -417,16 +418,9 @@ async function main() {
     },
   });
 
-  // ── Admin account + things waiting for review ──
-  const adminUser = await prisma.user.create({
-    data: {
-      email: `admin${DOMAIN}`,
-      name: 'FlatFit Admin',
-      passwordHash,
-      role: 'ADMIN',
-      isVerified: true,
-    },
-  });
+  // ── Things waiting for an admin to review ──
+  // No admin account here: this file is public, so its password would be too.
+  // Make your own account an admin with: npm run make-admin -w server -- you@example.com
   await prisma.report.createMany({
     data: [
       {
@@ -455,7 +449,6 @@ async function main() {
   console.log(`Removed ${removed.count} old demo accounts.`);
   console.log(`Created ${people.length} people and ${listings.length} rooms in Hubballi.`);
   console.log(`Demo login: demo${DOMAIN} / ${PASSWORD}`);
-  console.log(`Admin login: ${adminUser.email} / ${PASSWORD}`);
 }
 
 main()

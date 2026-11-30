@@ -35,7 +35,11 @@ listingsRouter.use(requireAuth, requireActiveUser);
 // GET /api/listings?city=Hubli&maxRent=10000&sort=rent_asc&page=1
 listingsRouter.get('/', async (req, res) => {
   const query = listingQuerySchema.parse(req.query); // invalid query → 400 via errorHandler
-  const page = await listings.searchListings(query, await hiddenUserIds(req.user!.id));
+  const page = await listings.searchListings(
+    query,
+    await hiddenUserIds(req.user!.id),
+    req.user!.isDemo,
+  );
   sendSuccess(res, { ...page, items: await present(req.user!.id, page.items) });
 });
 
@@ -46,7 +50,7 @@ listingsRouter.get('/mine', async (req, res) => {
 });
 
 listingsRouter.get('/:id', async (req, res) => {
-  const listing = await listings.getListing(String(req.params.id));
+  const listing = await listings.getListing(String(req.params.id), req.user!.isDemo);
   const [withScore] = await present(req.user!.id, [listing]);
   sendSuccess(res, { listing: withScore });
 });

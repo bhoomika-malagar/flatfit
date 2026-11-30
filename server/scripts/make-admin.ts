@@ -16,6 +16,11 @@ async function main() {
     process.exitCode = 1;
     return;
   }
+  if ((await prisma.user.findUnique({ where: { email } }))?.isDemo) {
+    console.error('Demo accounts are shared publicly, so they can never be admins.');
+    process.exitCode = 1;
+    return;
+  }
   const user = await prisma.user
     .update({ where: { email }, data: { role: 'ADMIN' } })
     .catch(() => null);

@@ -11,6 +11,8 @@ export type User = {
   emailVerified: boolean;
   /** False for Google-only accounts that haven't set a password */
   hasPassword: boolean;
+  /** The shared demo login: kept apart from real people, settings locked */
+  isDemo?: boolean;
 };
 
 type AuthState = {

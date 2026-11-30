@@ -33,7 +33,7 @@
 | GET / PATCH | `/api/admin/reports[/:id]`       | admin | Queue / suspend or dismiss                                      |
 | PATCH       | `/api/admin/users/:id`           | admin | Lift (or set) a suspension                                      |
 
-**Demo logins:** `admin@flatfit.demo` (2 reports and 2 ID checks waiting) and `demo@flatfit.demo`. Password `flatmate123` for both.
+**Demo login:** `demo@flatfit.demo` / `flatmate123`. For the admin side, make your own account an admin with `npm run make-admin -w server -- you@example.com` (2 reports and 2 ID checks are waiting). _(Updated after launch: the seed no longer creates `admin@flatfit.demo`, because a password in a public repo is public.)_
 
 ## What you should be able to explain
 

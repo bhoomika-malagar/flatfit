@@ -81,8 +81,11 @@ export async function createReport(
   input: { targetUserId: string; listingId?: string; reason: ReportReason; details: string },
 ) {
   if (reporterId === input.targetUserId) throw ApiError.badRequest("You can't report yourself");
-  const target = await prisma.user.findUnique({ where: { id: input.targetUserId } });
-  if (!target) throw ApiError.notFound('User not found');
+  const [target, reporter] = await Promise.all([
+    prisma.user.findUnique({ where: { id: input.targetUserId } }),
+    prisma.user.findUnique({ where: { id: reporterId }, select: { isDemo: true } }),
+  ]);
+  if (!target || target.isDemo !== reporter?.isDemo) throw ApiError.notFound('User not found');
 
   // One open report per person is enough; stops someone spamming the queue
   const open = await prisma.report.findFirst({

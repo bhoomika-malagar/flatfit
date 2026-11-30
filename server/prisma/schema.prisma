@@ -35,6 +35,8 @@ model User {
   email        String   @unique // unique index: fast lookup at login + no duplicate accounts
   passwordHash  String? // never the password itself; null for Google-only accounts
   googleId      String? @unique // Google's stable user id (the token's "sub")
+  // Shared demo accounts (seeded). They live in their own space, apart from real users.
+  isDemo        Boolean  @default(false)
   emailVerified Boolean @default(false) // set by the OTP code or by Google
   lastActiveAt  DateTime @default(now()) // updated on login / token refresh
   name         String

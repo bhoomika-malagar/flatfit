@@ -28,12 +28,20 @@ const ORDER: Record<ListingQuery['sort'], Prisma.ListingOrderByWithRelationInput
  * Search with filters + OFFSET pagination.
  * We build the WHERE clause only from filters that were actually sent.
  */
-export async function searchListings(q: ListingQuery, hiddenOwnerIds: string[] = []) {
+export async function searchListings(
+  q: ListingQuery,
+  hiddenOwnerIds: string[] = [],
+  viewerIsDemo = false,
+) {
   const where: Prisma.ListingWhereInput = {
     status: 'ACTIVE',
     // Hide rooms whose move-in date passed long ago, even before the clean-up job runs
     availableFrom: { gte: new Date(Date.now() - LISTING_LIFETIME_DAYS * 24 * 60 * 60 * 1000) },
-    owner: { isSuspended: false, ...(q.verifiedOnly === 'true' && { isVerified: true }) },
+    owner: {
+      isSuspended: false,
+      isDemo: viewerIsDemo, // demo rooms for demo people, real rooms for real people
+      ...(q.verifiedOnly === 'true' && { isVerified: true }),
+    },
     ...(hiddenOwnerIds.length && { ownerId: { notIn: hiddenOwnerIds } }),
     ...(q.city && { city: { equals: q.city, mode: 'insensitive' } }),
     ...(q.type && { type: q.type }),
@@ -66,8 +74,11 @@ export function listMyListings(ownerId: string) {
   });
 }
 
-export async function getListing(id: string) {
-  const listing = await prisma.listing.findUnique({ where: { id }, include: withOwner });
+export async function getListing(id: string, viewerIsDemo = false) {
+  const listing = await prisma.listing.findFirst({
+    where: { id, owner: { isDemo: viewerIsDemo } },
+    include: withOwner,
+  });
   if (!listing) throw ApiError.notFound('This room is no longer listed');
   return listing;
 }

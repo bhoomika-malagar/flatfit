@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { requireActiveUser, requireAuth } from '../../middleware/auth.js';
+import { blockDemo, requireActiveUser, requireAuth } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { sendSuccess } from '../../utils/response.js';
@@ -13,6 +13,7 @@ uploadsRouter.use(requireAuth, requireActiveUser);
 // POST /api/uploads/signature  { kind: 'listing' | 'avatar' | 'verification' }
 uploadsRouter.post(
   '/signature',
+  blockDemo,
   uploadLimit,
   validate({ body: z.object({ kind: z.enum(['listing', 'avatar', 'verification']) }) }),
   (req, res) => {

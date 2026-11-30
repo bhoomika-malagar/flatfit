@@ -8,12 +8,11 @@ FlatFit is a flatmate-matching platform for Indian cities. Most rental apps matc
 
 **https://flatfit-chi.vercel.app**
 
-| Account                           | Email                | Password      |
-| --------------------------------- | -------------------- | ------------- |
-| Demo user (has matches and chats) | `demo@flatfit.demo`  | `flatmate123` |
-| Admin (reports, ID checks)        | `admin@flatfit.demo` | `flatmate123` |
+| Account                           | Email               | Password      |
+| --------------------------------- | ------------------- | ------------- |
+| Demo user (has matches and chats) | `demo@flatfit.demo` | `flatmate123` |
 
-Or sign up with your own email or Google. Runs on free hosting, so the first visit can take up to a minute while the server wakes up.
+The demo account is a sandbox: it only sees other sample people, and real users never see it. Or sign up with your own email or Google to meet real people. Runs on free hosting, so the first visit can take up to a minute while the server wakes up.
 
 ![FlatFit landing page](docs/screenshots/landing.png)
 ![Discover: a match with its FLATS score explained](docs/screenshots/discover.png)
@@ -74,9 +73,10 @@ New accounts must confirm their email. Until FlatFit's Gmail is connected (STAGE
 **Demo logins** (password `flatmate123` for all):
 
 - `demo@flatfit.demo`: a regular user. Like Riya or Ananya on Discover for an instant match, and check the chat with Meera.
-- `admin@flatfit.demo`: an admin, with reports and ID checks waiting in the Admin tab.
 
-To make your own account an admin: `npm run make-admin -w server -- you@example.com`
+Demo accounts live in their own space: they only see each other, real people never see them, and password changes, account deletion and uploads are switched off for them.
+
+There's no demo admin (its password would be public). Sign up, then make your own account an admin: `npm run make-admin -w server -- you@example.com`. Reports and ID checks from the demo people are waiting in the Admin tab.
 
 ### Useful scripts
 

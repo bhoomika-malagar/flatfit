@@ -32,6 +32,12 @@ async function requireMyProfile(userId: string) {
  * (a 3-month stay leaves the other person hunting again, or stuck with the lease).
  * "Not sure yet" fits everyone.
  */
+/** Whether this is one of the shared demo accounts (kept apart from real people). */
+export async function isDemoUser(userId: string) {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { isDemo: true } });
+  return user?.isDemo ?? false;
+}
+
 const STAY_ORDER = ['SHORT', 'MEDIUM', 'LONG', 'VERY_LONG'] as const;
 export function compatibleStays(mine: Profile['stayLength']): Profile['stayLength'][] {
   if (mine === 'FLEXIBLE') return [...STAY_ORDER, 'FLEXIBLE'];
@@ -43,6 +49,7 @@ function hardFilters(
   me: Profile,
   hidden: string[],
   verifiedOnly: boolean,
+  isDemo: boolean,
 ): Prisma.ProfileWhereInput {
   const and: Prisma.ProfileWhereInput[] = [
     { userId: { notIn: [me.userId, ...hidden] } }, // never me, never anyone blocked either way
@@ -50,6 +57,7 @@ function hardFilters(
       user: {
         isSuspended: false,
         emailVerified: true,
+        isDemo, // demo people only see demo people; real people only see real people
         // People who haven't opened FlatFit in 2 months have probably found a place
         lastActiveAt: { gte: new Date(Date.now() - ACTIVE_WITHIN_DAYS * DAY) },
         ...(verifiedOnly && { isVerified: true }),
@@ -88,7 +96,7 @@ function hardFilters(
 export async function getCandidates(userId: string, limit = 20, verifiedOnly = false) {
   const me = await requireMyProfile(userId);
   const pool = await prisma.profile.findMany({
-    where: hardFilters(me, await hiddenUserIds(userId), verifiedOnly),
+    where: hardFilters(me, await hiddenUserIds(userId), verifiedOnly, await isDemoUser(userId)),
     include: withUser,
     take: 200, // cap the work per request; plenty for one city
   });
@@ -121,6 +129,9 @@ export async function swipe(fromUserId: string, toUserId: string, action: 'LIKE'
   const me = await requireMyProfile(fromUserId);
   const them = await prisma.profile.findUnique({ where: { userId: toUserId }, include: withUser });
   if (!them) throw ApiError.notFound('That person is no longer on FlatFit');
+  if ((await isDemoUser(fromUserId)) !== (await isDemoUser(toUserId))) {
+    throw ApiError.notFound('That person is no longer on FlatFit');
+  }
   if (await isBlockedEitherWay(fromUserId, toUserId)) throw ApiError.forbidden();
 
   try {

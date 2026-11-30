@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { requireActiveUser, requireAuth } from '../../middleware/auth.js';
+import { blockDemo, requireActiveUser, requireAuth } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
 import { sendSuccess } from '../../utils/response.js';
 import { cloudinaryImageUrl } from '../uploads/cloudinary.js';
@@ -64,6 +64,7 @@ safetyRouter.get('/verifications/me', requireAuth, requireActiveUser, async (req
 safetyRouter.post(
   '/verifications/me',
   requireAuth,
+  blockDemo,
   validate({ body: verificationSchema }),
   async (req, res) => {
     const verification = await safety.requestVerification(

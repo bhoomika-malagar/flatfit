@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { validate } from '../../middleware/validate.js';
-import { requireAuth } from '../../middleware/auth.js';
+import { blockDemo, requireAuth } from '../../middleware/auth.js';
 import { authLimiter } from '../../middleware/rateLimit.js';
 import * as controller from './auth.controller.js';
 import {
@@ -26,12 +26,14 @@ authRouter.get('/me', requireAuth, controller.me);
 authRouter.patch(
   '/password',
   requireAuth,
+  blockDemo,
   validate({ body: changePasswordSchema }),
   controller.changePassword,
 );
 authRouter.delete(
   '/me',
   requireAuth,
+  blockDemo,
   validate({ body: deleteAccountSchema }),
   controller.deleteAccount,
 );

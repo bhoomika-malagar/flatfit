@@ -75,6 +75,17 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
         </div>
       </header>
 
+      {user?.isDemo && (
+        <p className="border-b-2 border-ink bg-butter px-5 py-2.5 text-center text-sm">
+          You&rsquo;re in the shared demo account. Everyone here is a sample person, and some
+          settings are locked.{' '}
+          <Link to="/signup" className="font-semibold underline underline-offset-4">
+            Create your own account
+          </Link>{' '}
+          to meet real people.
+        </p>
+      )}
+
       <main className={`mx-auto px-5 py-8 md:py-12 ${wide ? 'max-w-7xl' : 'max-w-6xl'}`}>
         {children}
       </main>

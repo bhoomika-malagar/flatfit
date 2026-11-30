@@ -25,5 +25,7 @@ profilesRouter.patch('/me', validate({ body: updateProfileSchema }), async (req,
 });
 
 profilesRouter.get('/:userId', async (req, res) => {
-  sendSuccess(res, { profile: await profiles.getProfile(String(req.params.userId)) });
+  sendSuccess(res, {
+    profile: await profiles.getProfile(String(req.params.userId), req.user!.isDemo),
+  });
 });

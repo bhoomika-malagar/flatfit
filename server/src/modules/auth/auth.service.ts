@@ -20,6 +20,7 @@ export function toPublicUser(user: User) {
     intent: user.intent,
     isVerified: user.isVerified,
     emailVerified: user.emailVerified,
+    isDemo: user.isDemo, // the shared demo login (the app shows a notice)
     hasPassword: user.passwordHash !== null, // Google-only accounts have none
     createdAt: user.createdAt,
   };
@@ -229,7 +230,8 @@ export async function verifyEmail(userId: string, code: string) {
  */
 export async function forgotPassword(email: string) {
   const user = await prisma.user.findUnique({ where: { email } });
-  if (!user || user.isSuspended) return;
+  // Demo accounts are shared, so nobody can take one over with a reset
+  if (!user || user.isSuspended || user.isDemo) return;
   await issueCode(user, 'RESET_PASSWORD').catch((err) => {
     if (!(err instanceof ApiError)) throw err; // "too soon" etc. stay silent
   });
