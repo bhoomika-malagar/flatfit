@@ -50,7 +50,12 @@ const parsed = envSchema
     path: ['JWT_ACCESS_SECRET'],
     message: 'Set a real random secret in production',
   })
-  .safeParse(process.env);
+  // A setting left blank (KEY= in .env, or an empty box on Render) means "not set"
+  .safeParse(
+    Object.fromEntries(
+      Object.entries(process.env).filter(([, v]) => v !== undefined && v.trim() !== ''),
+    ),
+  );
 
 if (!parsed.success) {
   console.error('Invalid environment variables:', z.flattenError(parsed.error).fieldErrors);
