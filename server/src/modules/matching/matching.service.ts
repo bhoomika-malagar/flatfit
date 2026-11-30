@@ -113,6 +113,40 @@ export async function getCandidates(userId: string, limit = 20, verifiedOnly = f
   );
 }
 
+/**
+ * "Liked you": people who liked me that I haven't liked or passed yet.
+ * Like Instagram's message requests, but nobody can message until it's mutual.
+ * Newest first, each with the same explainable score as Discover.
+ */
+export async function getLikedMe(userId: string) {
+  const me = await requireMyProfile(userId);
+  const [hidden, isDemo, mySwipes] = await Promise.all([
+    hiddenUserIds(userId),
+    isDemoUser(userId),
+    prisma.swipe.findMany({ where: { fromUserId: userId }, select: { toUserId: true } }),
+  ]);
+  const likes = await prisma.swipe.findMany({
+    where: {
+      toUserId: userId,
+      action: 'LIKE',
+      fromUserId: { notIn: [...hidden, ...mySwipes.map((s) => s.toUserId)] },
+      from: { isSuspended: false, emailVerified: true, isDemo },
+    },
+    orderBy: { createdAt: 'desc' },
+    take: 50,
+    select: { fromUserId: true, createdAt: true },
+  });
+  const profiles = await prisma.profile.findMany({
+    where: { userId: { in: likes.map((l) => l.fromUserId) } },
+    include: withUser,
+  });
+  const byId = new Map(profiles.map((p) => [p.userId, p]));
+  return likes.flatMap((l) => {
+    const p = byId.get(l.fromUserId);
+    return p ? [{ profile: toPublicProfile(p), likedAt: l.createdAt, ...computeScore(me, p) }] : [];
+  });
+}
+
 /** Order a pair so (A, B) and (B, A) are stored the same way. */
 const orderPair = (x: string, y: string) => (x < y ? [x, y] : [y, x]) as [string, string];
 

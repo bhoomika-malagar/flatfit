@@ -80,6 +80,38 @@ describe('GET /api/matches/candidates', () => {
   });
 });
 
+describe('GET /api/matches/likes', () => {
+  it('lists people who liked me until I answer, newest first', async () => {
+    const me = await person('me@example.com');
+    const riya = await person('riya@example.com');
+    const asha = await person('asha@example.com');
+    const ignored = await person('passer@example.com');
+    await like(riya.token, me.id);
+    await like(asha.token, me.id);
+    await like(ignored.token, me.id, 'PASS'); // a pass is never shown
+
+    const names = async () =>
+      (await request(app).get('/api/matches/likes').set(auth(me.token))).body.data.likes.map(
+        (l: { profile: { name: string } }) => l.profile.name,
+      );
+    expect(await names()).toEqual(['asha', 'riya']);
+
+    // Liking back makes a match and removes them from the list; so does passing
+    expect((await like(me.token, riya.id)).body.data.matched).toBe(true);
+    await like(me.token, asha.id, 'PASS');
+    expect(await names()).toEqual([]);
+  });
+
+  it('hides people I blocked', async () => {
+    const me = await person('me@example.com');
+    const pest = await person('pest@example.com');
+    await like(pest.token, me.id);
+    await request(app).post('/api/blocks').set(auth(me.token)).send({ userId: pest.id });
+    const res = await request(app).get('/api/matches/likes').set(auth(me.token));
+    expect(res.body.data.likes).toEqual([]);
+  });
+});
+
 describe('swipes and matches', () => {
   it('creates a match only when both people like each other', async () => {
     const a = await person('anu@example.com');

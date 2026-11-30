@@ -18,10 +18,23 @@ export type SwipeResult =
   | { matched: false }
   | { matched: true; match: Omit<Match, 'createdAt' | 'lastMessage' | 'unread'> };
 
+export type Like = Candidate & { likedAt: string };
+
 export const matchKeys = {
   candidates: ['matches', 'candidates'] as const,
   list: ['matches', 'list'] as const,
+  likes: ['matches', 'likes'] as const,
 };
+
+/** People who liked you and are waiting for your answer. Checked every minute. */
+export function useLikedMe() {
+  return useQuery({
+    queryKey: matchKeys.likes,
+    queryFn: () => api<{ likes: Like[] }>('/matches/likes').then((r) => r.likes),
+    refetchInterval: 60_000,
+    retry: false,
+  });
+}
 
 /**
  * verifiedOnly is applied by the server, so you get a full deck of verified people
@@ -46,6 +59,7 @@ export function useSwipe() {
     mutationFn: (input: { toUserId: string; action: 'LIKE' | 'PASS' }) =>
       api<SwipeResult>('/swipes', { method: 'POST', body: input }),
     onSuccess: (result) => {
+      void qc.invalidateQueries({ queryKey: matchKeys.likes });
       if (result.matched) void qc.invalidateQueries({ queryKey: matchKeys.list });
     },
   });

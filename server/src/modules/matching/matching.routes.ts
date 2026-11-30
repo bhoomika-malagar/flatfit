@@ -35,6 +35,11 @@ matchesRouter.get('/candidates', async (req, res) => {
   sendSuccess(res, { candidates });
 });
 
+// People who liked me and are waiting for my answer
+matchesRouter.get('/likes', async (req, res) => {
+  sendSuccess(res, { likes: await matching.getLikedMe(req.user!.id) });
+});
+
 matchesRouter.get('/', async (req, res) => {
   sendSuccess(res, { matches: await matching.listMatches(req.user!.id) });
 });

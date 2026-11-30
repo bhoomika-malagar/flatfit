@@ -20,7 +20,7 @@ The demo account is a sandbox: it only sees other sample people, and real users 
 ## What it does
 
 - **Lifestyle quiz and explainable matching:** five FLATS dimensions scored out of 100, with a reason for every point. Hard filters for city, budget, move-in date, stay length, gender preference and dealbreakers run in the database query.
-- **Swipe, match, chat:** mutual likes create a match (race-safe with a unique pair constraint). Real-time chat over Socket.io with typing indicators, read receipts and meet-up proposals.
+- **Swipe, match, chat:** mutual likes create a match (race-safe with a unique pair constraint); a "Liked you" list shows who's waiting for your answer, but nobody can message until it's mutual. Real-time chat over Socket.io with typing indicators, read receipts and meet-up proposals.
 - **Rooms:** full CRUD with search, filters, pagination, Cloudinary photos and a map pin. The exact address is shown only to the owner and their matches; everyone else sees a ~1 km area.
 - **Accounts:** email verification and password reset with 6-digit codes sent from FlatFit's Gmail (Gmail API), Google sign-in, JWT access tokens with rotating refresh cookies and reuse detection.
 - **Trust and safety:** reports, blocks, ID verification, an admin panel with role-based access and an audit trail, instant suspension, scam warnings, contact-info filtering and per-user rate limits.

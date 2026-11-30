@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router';
 import { Logo } from '../layout/SiteHeader';
 import { Avatar } from './bits';
-import { useMatches } from '@/hooks/useMatching';
+import { useLikedMe, useMatches } from '@/hooks/useMatching';
 import { useMyProfile } from '@/hooks/useProfile';
 import { colorFor } from '@/lib/profile';
 import { useAuthStore } from '@/store/auth';
@@ -28,6 +28,8 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
   const { data: matches } = useMatches();
   const { data: myProfile } = useMyProfile();
   const unread = matches?.reduce((n, m) => n + m.unread, 0) ?? 0;
+  const { data: likes } = useLikedMe();
+  const waiting = likes?.length ?? 0;
   return (
     <div className="min-h-dvh pb-20 md:pb-0">
       <header className="sticky top-0 z-30 border-b-2 border-ink bg-paper">
@@ -53,6 +55,9 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
               >
                 {n.label}
                 {n.to === '/chat' && unread > 0 && <Badge n={unread} />}
+                {n.to === '/matches' && waiting > 0 && (
+                  <Badge n={waiting} label="waiting for you" />
+                )}
               </NavLink>
             ))}
           </nav>
@@ -122,6 +127,11 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
                 <Badge n={unread} />
               </span>
             )}
+            {n.to === '/matches' && waiting > 0 && (
+              <span className="absolute top-1.5 right-[calc(50%-20px)]">
+                <Badge n={waiting} label="waiting for you" />
+              </span>
+            )}
           </NavLink>
         ))}
       </nav>
@@ -129,11 +139,11 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
   );
 }
 
-function Badge({ n }: { n: number }) {
+function Badge({ n, label = 'unread' }: { n: number; label?: string }) {
   return (
     <span className="grid h-5 min-w-5 place-items-center rounded-pill border-2 border-ink bg-tomato px-1 text-[11px] font-bold text-paper">
       {n}
-      <span className="sr-only"> unread</span>
+      <span className="sr-only"> {label}</span>
     </span>
   );
 }
